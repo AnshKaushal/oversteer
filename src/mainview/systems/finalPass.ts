@@ -81,6 +81,11 @@ export class FinalPass extends Pass {
           vec4 src = texture2D(tDiffuse, vUv);
           #ifdef USE_AO
             gAO = aoFactor(vUv);
+            // A bad/stale AO sample must never blank out the frame. Non-finite
+            // or out-of-range values fall back to no occlusion; very dark
+            // samples are floored so lighting still reads.
+            if (!(gAO > 0.0) || gAO > 1.0) gAO = 1.0;
+            gAO = max(gAO, 0.35);
             src.rgb *= gAO;
           #endif
           vec3 c = tone(src.rgb);

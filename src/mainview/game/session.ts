@@ -541,7 +541,7 @@ export function startSession(ctx: SessionCtx): () => void {
             }
             activeRivalsRef.current = rivals
             activeTrafficRef.current = trafficCars
-            car.reset(new THREE.Vector3(rb.playerX, 0.72, rb.playerZ), slotYaw)
+            car.reset(new THREE.Vector3(rb.playerX, rb.playerY, rb.playerZ), slotYaw)
             const hold = holdInput()
             for (let i = 0; i < 120; i++) {
               car.update(FIXED_DT, hold)
@@ -951,13 +951,14 @@ export function startSession(ctx: SessionCtx): () => void {
           }
         }
         const doReset = inp.resetPressed
-        const fellOut = body.translation().y < -3
+        const gh0 = wm.groundHeightAt?.(body.translation().x, body.translation().z) ?? 0
+        const fellOut = body.translation().y < gh0 - 3
         const bq0 = body.rotation()
         const upY0 = 1 - 2 * (bq0.x * bq0.x + bq0.z * bq0.z)
         if (
           startedRef.current &&
           !pausedRef.current &&
-          body.translation().y < 0.1 &&
+          body.translation().y < gh0 + 0.1 &&
           upY0 < 0.3
         ) {
           buriedTimer += dt
@@ -968,7 +969,7 @@ export function startSession(ctx: SessionCtx): () => void {
           buriedTimer = 0
           const p = body.translation()
           const rp = map.road.nearestPose(p.x, p.z)
-          car.reset(new THREE.Vector3(rp.x, 0.72, rp.z), rp.yaw)
+          car.reset(new THREE.Vector3(rp.x, (rp.y ?? 0) + 0.72, rp.z), rp.yaw)
           lapTimer?.cancelLap()
           stepper.acc = 0
         }

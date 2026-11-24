@@ -53,10 +53,11 @@ export function buildRaceSetup(env: buildRaceSetupEnv) {
     const tr = b.translation()
     return f(tr.x, tr.z)
   }
+  const roadSpawn = !!map.circuit || !lin
   const placeAt = (s: number, lateral: number) => {
-    if (map.circuit) {
-      const pz = map.road.spawnPose(-12 + s, lateral)
-      return { x: pz.x, z: pz.z, yaw: pz.yaw }
+    if (roadSpawn) {
+      const pz = map.road.spawnPose(map.circuit ? -12 + s : s, lateral)
+      return { x: pz.x, z: pz.z, yaw: pz.yaw, y: pz.y }
     }
     const nx = Math.cos(lin.yaw(s))
     const nz = Math.sin(lin.yaw(s))
@@ -130,7 +131,7 @@ export function buildRaceSetup(env: buildRaceSetupEnv) {
       ? gridSlot(netIndex, Math.max(netTotal, 2))
       : { s: 0, lateral: 0 }
   const spawned = raceActiveInit || !!netIds
-  const spawnP = map.circuit
+  const spawnP = roadSpawn
     ? placeAt(spawned ? playerSlot.s : 0, spawned ? playerSlot.lateral : 0)
     : null
   const yaw0 = spawnP ? spawnP.yaw : lin.dirYaw(0)
@@ -147,10 +148,11 @@ export function buildRaceSetup(env: buildRaceSetupEnv) {
       ? -playerSlot.s + nz0 * playerSlot.lateral
       : 0
   const startX = playerX
+  const playerY = (spawnP?.y ?? 0) + 0.72
   const body = createChassisBody(
     world,
     playerX,
-    0.72,
+    playerY,
     playerZ,
     playerDef.physics,
   )
@@ -177,6 +179,7 @@ export function buildRaceSetup(env: buildRaceSetupEnv) {
     gridSlot,
     aiSlotOf,
     playerX,
+    playerY,
     playerZ,
     startX,
     body,

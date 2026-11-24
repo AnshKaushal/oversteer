@@ -79,6 +79,15 @@ void main() {
 }
 `
 
+// Neutral AO (1.0 = no occlusion). Written every frame *before* sampling any
+// depth so a missing, stale or wrong-sized depth texture can only ever leave
+// the scene unoccluded — never black.
+const CLEAR_FRAG = `
+precision highp float;
+out vec4 outColor;
+void main() { outColor = vec4(1.0); }
+`
+
 export class DepthAOPass extends Pass {
   private readonly mat: THREE.RawShaderMaterial
   private readonly quad: FullScreenQuad
@@ -86,6 +95,8 @@ export class DepthAOPass extends Pass {
   private depthCopy: THREE.WebGLRenderTarget | null = null
   private readonly copyMat: THREE.RawShaderMaterial
   private readonly copyQuad: FullScreenQuad
+  private readonly clearMat: THREE.RawShaderMaterial
+  private readonly clearQuad: FullScreenQuad
 
   constructor(
     private readonly camera: THREE.PerspectiveCamera,
@@ -116,8 +127,16 @@ export class DepthAOPass extends Pass {
       depthTest: false,
       depthWrite: false,
     })
+    this.clearMat = new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      vertexShader: VERT,
+      fragmentShader: CLEAR_FRAG,
+      depthTest: false,
+      depthWrite: false,
+    })
     this.quad = new FullScreenQuad(this.mat)
     this.copyQuad = new FullScreenQuad(this.copyMat)
+    this.clearQuad = new FullScreenQuad(this.clearMat)
   }
 
   animate = false
@@ -142,9 +161,7 @@ export class DepthAOPass extends Pass {
     _writeBuffer: THREE.WebGLRenderTarget,
     readBuffer: THREE.WebGLRenderTarget,
   ) {
-    const depth = this.getDepth()
     this.needsSwap = false
-    if (!depth) return
     const w = readBuffer.width,
       h = readBuffer.height
     const aw = Math.max(1, (w + 1) >> 1),
@@ -171,6 +188,13 @@ export class DepthAOPass extends Pass {
         depthBuffer: false,
       })
     }
+    // Neutralise last frame's AO before doing anything that can bail out.
+    renderer.setRenderTarget(this.ao)
+    this.clearQuad.render(renderer)
+    const depth = this.getDepth()
+    if (!depth) return
+    const dim = depth.image as { width?: number; height?: number } | undefined
+    if (dim && (dim.width !== w || dim.height !== h)) return
     this.copyMat.uniforms.tDepth.value = depth
     renderer.setRenderTarget(this.depthCopy)
     this.copyQuad.render(renderer)
@@ -190,6 +214,8 @@ export class DepthAOPass extends Pass {
     this.depthCopy?.dispose()
     this.copyMat.dispose()
     this.copyQuad.dispose()
+    this.clearMat.dispose()
+    this.clearQuad.dispose()
     this.mat.dispose()
     this.quad.dispose()
   }

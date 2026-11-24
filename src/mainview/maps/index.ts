@@ -1,6 +1,7 @@
 import type { GameMap, MapInstance } from "./types"
 import { highwayMap } from "./highway"
 import { circuitMap } from "./circuit"
+import { jungleMap } from "./jungle"
 
 export type {
   CircuitInfo,
@@ -17,7 +18,7 @@ export { createCircuitConfig, randomSeed } from "./circuit"
 
 export const DEFAULT_MAP_ID = "highway"
 
-const MAPS: readonly GameMap[] = [highwayMap, circuitMap]
+const MAPS: readonly GameMap[] = [highwayMap, circuitMap, jungleMap]
 
 export function listMaps(): readonly GameMap[] {
   return MAPS

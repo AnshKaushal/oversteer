@@ -111,6 +111,9 @@ export class AntiAlias {
     this.bloomPass = null
     this.aoPass?.dispose()
     this.aoPass = null
+    // The old target's depth texture is gone with the composer; never let a
+    // pass sample a disposed depth texture on the first frame after a rebuild.
+    this.sceneDepth = null
     this.bloomOn = bloom
     this.aoOn = ao
     this.tOn = temporal

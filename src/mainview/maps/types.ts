@@ -12,6 +12,7 @@ export interface Pose {
   x: number
   z: number
   yaw: number
+  y?: number
 }
 
 export interface RoadModel {
@@ -41,6 +42,7 @@ export interface MapWorld {
   update(carS: number, carPos: THREE.Vector3, grassTarget?: number): void
   createPhysicsGround(R: typeof RAPIER, world: RAPIER.World): RAPIER.RigidBody
   terrainHeightAt(x: number, z: number): number
+  groundHeightAt?(x: number, z: number): number
   surfaceAt(x: number, z: number): SurfaceId
   puddleAt(x: number, z: number): number
   sunDirection(): { x: number; y: number; z: number }

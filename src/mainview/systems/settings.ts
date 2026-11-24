@@ -175,6 +175,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   rumble: true,
   cameraSpeed: 1,
   motionBlur: 0,
+  bloom: 0,
+  ambientOcclusion: 30,
+  wetReflections: 40,
   speedTimer: true,
   speedRuns: [
     { from: 0, to: 100 },

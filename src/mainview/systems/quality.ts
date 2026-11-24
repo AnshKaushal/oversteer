@@ -28,7 +28,7 @@ export const EFFECT_OPTIONS: EffectOption[] = [
     key: "ambientOcclusion",
     label: "Ambient occlusion",
     hint: "Soft contact shading in corners and under objects",
-    def: 0,
+    def: 30,
   },
   {
     key: "wetReflections",
@@ -121,12 +121,14 @@ export function applyPreset(s: AppSettings, p: QualityPreset): AppSettings {
   return { ...s, ...BUNDLES[p], qualityPreset: p };
 }
 
-type StepKey = "ambientOcclusion" | "shadowQuality" | "vegetation"
+// AO is deliberately NOT an auto-quality step. It is a user-facing look
+// setting; silently stepping it to 0 made the image change on its own (and
+// tearing down the AO pass mid-frame caused black-frame flicker).
+type StepKey = "shadowQuality" | "vegetation"
 
 export type AutoState = Pick<AppSettings, "renderScale" | StepKey>
 
 const STEPS: { key: StepKey; low: number; def: number }[] = [
-  { key: "ambientOcclusion", low: 0, def: 0 },
   { key: "shadowQuality", low: 50, def: 100 },
   { key: "vegetation", low: 60, def: 100 },
 ]

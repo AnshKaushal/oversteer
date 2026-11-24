@@ -50,3 +50,14 @@ retries, ending on an ellipse if nothing passes.
 - `GameMap.gapM` supplies the live race gap; the circuit uses a signed difference.
 - Scenery uses procedural low-poly trees and clouds (`systems/lowPolyProps.ts`) and the shared hills in `systems/Hills.ts`; hills are placed outside the track corridor with colliders. A procedural tree fallback is used if the GLB fails to load.
 - Multiplayer: `START_RACE` carries the map spec; the circuit seed is `startTimeMs`, so every peer builds the same track. `NET.protocolVersion` is 3.
+
+## Jungle Rock Island (`maps/jungle/`)
+
+Procedural tropical island, fixed seed (`DEFAULT_JUNGLE_CONFIG.seed`), generated deterministically in ~1 s and cached per seed, so multiplayer peers build identical worlds from `{id: "jungle"}`.
+
+- Pipeline (`generate.ts`): noise terrain, thermal erosion, lake and river, A* road planning (grade-limited), vertical profile and banking, carving, then surface grids.
+- Physics: Rapier heightfield (array transposed: first index = X) plus trimesh road, rail and tunnel colliders and box/cylinder colliders for structures. Roads sit on top of the terrain, so bridges and tunnels work.
+- Visuals: chunked terrain with 4 LODs, instanced vegetation, ocean/lake/river, shared `SkyRig` (`followAltitude = true`).
+- Shared hooks: `Pose.y` and `MapWorld.groundHeightAt` (optional) drive spawn/reset height and the fell-out/buried checks.
+- Test: `bun scripts/jungle-test.ts`.
+- Limits: no traffic, races or AI; vegetation has no collision; R-key respawn orientation follows the nearest road direction.
