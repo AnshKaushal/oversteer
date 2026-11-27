@@ -29,11 +29,12 @@ import {
   dropBacklog,
 } from "../physics/core/PhysicsSystem"
 import { PoseHistory } from "../physics/core/PoseHistory"
-import { teleStore } from "../ui/LiveHud"
+import { teleStore, setTeleData } from "../ui/LiveHud"
 import { speedTimer } from "../systems/speedTimer"
 import { Skidmarks } from "../systems/Skidmarks"
 import { applyTuning, loadTuning } from "../data/tuning"
 import { Vehicle } from "../physics/vehicle/Vehicle"
+import type { CarTelemetry } from "../physics/vehicle/Vehicle"
 import { createMap, type LinearRoad } from "../maps"
 import {
   DAY_PHASES,
@@ -129,7 +130,7 @@ export function startSession(ctx: SessionCtx): () => void {
   let renderer: THREE.WebGLRenderer | null = null
   let raf = 0
   let aa: AntiAlias | null = null
-  const teleRef = { last: 0 }
+  const teleRef = { last: 0, data: null as CarTelemetry | null, v: 0 }
 
   ;(async () => {
     try {
@@ -1741,7 +1742,10 @@ export function startSession(ctx: SessionCtx): () => void {
 
         if (t && now - teleRef.last > 50) {
           teleRef.last = now
-          teleStore.set({ ...t })
+          if (!teleRef.data) teleRef.data = { ...t }
+          else Object.assign(teleRef.data, t)
+          setTeleData(teleRef.data)
+          teleStore.set(++teleRef.v)
         }
       }
       raf = requestAnimationFrame(loop)
