@@ -145,6 +145,8 @@ export class WorldManager {
   fogEnabled = true
   fogIntensity = 1
   sunLight: THREE.DirectionalLight | null = null
+  sunLightFar: THREE.DirectionalLight | null = null
+  csm: any = null
   hemiLight: THREE.HemisphereLight | null = null
   sunVisual: THREE.Sprite | null = null
   skyDome: SkyDome | null = null
