@@ -48,6 +48,25 @@ import {
   mergeInto,
 } from "./carVisual/lod"
 
+let contactShadowTex: THREE.Texture | null = null
+function getContactShadowTex(): THREE.Texture {
+  if (contactShadowTex) return contactShadowTex
+  const size = 128
+  const canvas = document.createElement("canvas")
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext("2d")!
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+  g.addColorStop(0, "rgba(0,0,0,0.55)")
+  g.addColorStop(0.5, "rgba(0,0,0,0.25)")
+  g.addColorStop(1, "rgba(0,0,0,0)")
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, size, size)
+  contactShadowTex = new THREE.CanvasTexture(canvas)
+  contactShadowTex.colorSpace = THREE.NoColorSpace
+  return contactShadowTex
+}
+
 export class CarVisual {
   setupHeadlights = setupHeadlights
   setNpcLightActive = setNpcLightActive
@@ -110,6 +129,7 @@ export class CarVisual {
   }[] = []
   spinAngles = [0, 0, 0, 0]
   castShadow = true
+  contactShadow: THREE.Mesh | null = null
   hiBody: THREE.Object3D | null = null
   loGroup: THREE.Group | null = null
   hiDetail = true
@@ -169,11 +189,13 @@ export class CarVisual {
           const m = mats[mi]
           if (m && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && m.metalness > 0.6) {
             const name = `${m.name} ${o.name}`.toLowerCase()
+            const isPlayer = opts?.isPlayer ?? false
             if (
-              name.includes("body") ||
-              name.includes("paint") ||
-              (opts?.paintMatch &&
-                opts.paintMatch.some((p) => new RegExp(p, "i").test(m.name)))
+              isPlayer &&
+              (name.includes("body") ||
+                name.includes("paint") ||
+                (opts?.paintMatch &&
+                  opts.paintMatch.some((p) => new RegExp(p, "i").test(m.name))))
             ) {
               const glossy = toClearcoatPaint(m)
               if (Array.isArray(o.material)) o.material[mi] = glossy
@@ -245,6 +267,21 @@ export class CarVisual {
     model.position.y -= boxA.min.y
     this.group.add(model)
     this.hiBody = model
+    const bw = Math.max(1.4, boxA.max.x - boxA.min.x)
+    const bl = Math.max(2.4, boxA.max.z - boxA.min.z)
+    const cGeo = new THREE.PlaneGeometry(bw * 1.05, bl * 1.05)
+    const cMat = new THREE.MeshBasicMaterial({
+      map: getContactShadowTex(),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.4,
+    })
+    const cMesh = new THREE.Mesh(cGeo, cMat)
+    cMesh.rotation.x = -Math.PI / 2
+    cMesh.position.y = 0.02
+    cMesh.renderOrder = -1
+    this.group.add(cMesh)
+    this.contactShadow = cMesh
     this.planIndicators(model, modelFile)
     this.buildImposter(
       this.lastTint ?? tint,
