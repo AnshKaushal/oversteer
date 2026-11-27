@@ -39,6 +39,7 @@ export interface DriveInput {
   indicatorRightPressed: boolean
   hazardPressed: boolean
   toggleFreeCameraPressed: boolean
+  toggleAirplaneCamPressed: boolean
 }
 
 const IGNITION_HOLD_MS = 450
@@ -143,6 +144,7 @@ export class InputManager {
       c === "KeyG" ||
       c === "KeyB" ||
       c === "KeyF" ||
+      c === "KeyZ" ||
       c === "BracketLeft" ||
       c === "BracketRight" ||
       c === "Semicolon" ||
@@ -319,6 +321,7 @@ export class InputManager {
       indicatorRightPressed: edge("Period"),
       hazardPressed: edge("Slash"),
       toggleFreeCameraPressed: edge("KeyF"),
+      toggleAirplaneCamPressed: edge("KeyZ"),
     }
 
     this.lookReset = edge(LOOK_RESET)

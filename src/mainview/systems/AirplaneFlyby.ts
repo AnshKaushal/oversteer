@@ -213,6 +213,8 @@ export class AirplaneFlyby {
           props,
           mats,
           span,
+          height,
+          length,
           clearance: height / 2 + 1,
           gearDrop: gear.drop,
           gearAft: gear.aft,
@@ -399,6 +401,25 @@ export class AirplaneFlyby {
 
   setSmoke(smoke: TireSmoke) {
     this.smoke = smoke
+  }
+
+  getActiveAircraft(): LoadedAircraft | null {
+    return this.flight?.ac ?? null
+  }
+
+  aircraftInView(camera: THREE.PerspectiveCamera): boolean {
+    const ac = this.getActiveAircraft()
+    if (!ac || !ac.root.visible) return false
+    ac.root.updateWorldMatrix(true, false)
+    const pos = new THREE.Vector3()
+    ac.root.getWorldPosition(pos)
+    const to = pos.clone().sub(camera.position)
+    const dist = to.length()
+    if (dist < 8 || dist > 2500) return false
+    const dir = to.normalize()
+    const fwd = new THREE.Vector3()
+    camera.getWorldDirection(fwd)
+    return dir.dot(fwd) > -0.15
   }
 
   private touchdownSmoke(ac: LoadedAircraft, rolled: number, dt: number) {

@@ -30,6 +30,7 @@ export const ZERO_EDGES = {
   indicatorRightPressed: false,
   hazardPressed: false,
   toggleFreeCameraPressed: false,
+  toggleAirplaneCamPressed: false,
 } as const
 
 const _fwd = new THREE.Vector3()

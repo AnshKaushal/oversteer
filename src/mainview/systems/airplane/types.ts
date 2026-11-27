@@ -76,6 +76,8 @@ export interface LoadedAircraft {
   modelGear: THREE.Object3D[]
   mats: THREE.MeshStandardMaterial[]
   span: number
+  height: number
+  length: number
   clearance: number
   gearDrop: number
   gearAft: number

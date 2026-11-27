@@ -356,6 +356,7 @@ export function startSession(ctx: SessionCtx): () => void {
           indicatorRightPressed: false,
           hazardPressed: false,
           toggleFreeCameraPressed: false,
+          toggleAirplaneCamPressed: false,
         }
         const allCars = [car, ...rivals.map((r) => r.car)]
         for (let i = 0; i < 120; i++) {
@@ -589,7 +590,11 @@ export function startSession(ctx: SessionCtx): () => void {
       const DETAIL_NEAR = 150
       const HI_MAX = 14
       let playerDoneT = 0
-
+      let airplaneCamActive = false
+      let prevAirplaneCamState = false
+      let airplaneYaw = 0
+      let airplanePitch = 0
+      // (direct camera lock; no smoothing buffers needed)
       const smoke = new TireSmoke()
       scene.add(smoke.points)
       flyby?.setSmoke(smoke)
@@ -800,7 +805,7 @@ export function startSession(ctx: SessionCtx): () => void {
           mark("AA created")
           aa.render(
             settingsRef.current.antiAliasing ?? "smaa",
-            settingsRef.current.motionBlur ?? 0,
+            airplaneCamActive ? 0 : (settingsRef.current.motionBlur ?? 0),
             sharpRoots(),
             1,
             false,
@@ -812,7 +817,7 @@ export function startSession(ctx: SessionCtx): () => void {
             try {
               aa.render(
                 settingsRef.current.antiAliasing ?? "smaa",
-                settingsRef.current.motionBlur ?? 0,
+                airplaneCamActive ? 0 : (settingsRef.current.motionBlur ?? 0),
                 sharpRoots(),
                 1,
                 false,
@@ -923,7 +928,30 @@ export function startSession(ctx: SessionCtx): () => void {
             rig.freeCamPitch = Math.asin(Math.max(-1, Math.min(1, dir.y)))
             rig.freeCamYaw = Math.atan2(dir.x, -dir.z)
             rig.freeCamLook.copy(camera.position).add(dir)
+            airplaneCamActive = false
           }
+        }
+        if (!rig.freeCamActive && inp.toggleAirplaneCamPressed) {
+          if (airplaneCamActive) {
+            airplaneCamActive = false
+          } else {
+            const ac = flyby?.getActiveAircraft() ?? null
+            if (ac && ac.root.visible) {
+              airplaneCamActive = true
+              airplaneYaw = 0
+              airplanePitch = 0
+            }
+          }
+        }
+        if (airplaneCamActive) {
+          const ac = flyby?.getActiveAircraft() ?? null
+          if (!ac || !ac.root.visible) airplaneCamActive = false
+        }
+        if (airplaneCamActive !== prevAirplaneCamState) {
+          prevAirplaneCamState = airplaneCamActive
+          window.dispatchEvent(
+            new CustomEvent("airplanecam", { detail: airplaneCamActive }),
+          )
         }
         if (inp.toggleTimeOfDayPressed) {
           if (skyClock.cfg.timeLive) {
@@ -982,7 +1010,7 @@ export function startSession(ctx: SessionCtx): () => void {
           if (pausedTick !== 0) return
           ;(aa = aa ?? new AntiAlias(renderer!, scene, camera)).render(
             settingsRef.current.antiAliasing ?? "smaa",
-            settingsRef.current.motionBlur ?? 0,
+            airplaneCamActive ? 0 : (settingsRef.current.motionBlur ?? 0),
             sharpRoots(),
             1,
             false,
@@ -1092,8 +1120,9 @@ export function startSession(ctx: SessionCtx): () => void {
             const preGreen = raceActive && !racing && !playerFinished
             car.autoShiftEnabled = !preGreen
             gridLocked = preGreen
-            const playerInp = rig.freeCamActive
-              ? {
+            const playerInp =
+              rig.freeCamActive || airplaneCamActive
+                ? {
                   throttle: 0,
                   brake: 0,
                   steer: 0,
@@ -1602,7 +1631,70 @@ export function startSession(ctx: SessionCtx): () => void {
           : _cq.set(bq.x, bq.y, bq.z, bq.w)
         const fwd = _fw.set(0, 0, -1).applyQuaternion(quat)
         rig.smoothFwd.lerp(fwd, 1 - Math.exp(-dt * 10)).normalize()
-        rig.update({ dt, nowS, carPos, quat, car, raceActive, headsUp })
+        const airMx = airplaneCamActive ? e0.lastMovementX : 0
+        const airMy = airplaneCamActive ? e0.lastMovementY : 0
+        if (airplaneCamActive) {
+          e0.lastMovementX = 0
+          e0.lastMovementY = 0
+        }
+        flyby?.update(
+          dt,
+          -bp.z,
+          car.forwardSpeed,
+          startedRef.current && !raceActive,
+          bp.x,
+        )
+        if (!airplaneCamActive) {
+          rig.update({ dt, nowS, carPos, quat, car, raceActive, headsUp })
+        }
+        if (airplaneCamActive) {
+          const ac = flyby?.getActiveAircraft() ?? null
+          if (!ac || !ac.root.visible) {
+            airplaneCamActive = false
+          } else {
+            const MAXD = 120
+            const mx = Math.max(-MAXD, Math.min(MAXD, airMx))
+            const my = Math.max(-MAXD, Math.min(MAXD, airMy))
+            if (mx !== 0 || my !== 0) {
+              airplaneYaw -= mx * 0.0024
+              airplanePitch = Math.max(
+                -1.5,
+                Math.min(1.5, airplanePitch - my * 0.0024),
+              )
+            }
+            if (input.lookX !== 0 || input.lookY !== 0) {
+              airplaneYaw -= input.lookX * 1.6 * dt
+              airplanePitch = Math.max(
+                -1.5,
+                Math.min(1.5, airplanePitch - input.lookY * 0.8 * dt),
+              )
+            }
+            airplaneYaw = Math.max(-Math.PI, Math.min(Math.PI, airplaneYaw))
+            airplanePitch = Math.max(-1.5, Math.min(1.5, airplanePitch))
+
+            ac.root.updateWorldMatrix(true, false)
+            ac.body.updateWorldMatrix(true, false)
+            const h = ac.height || (ac.clearance - 1) * 2 || 10
+            const seat = new THREE.Vector3(h * 0.38, -h * 0.05, 0)
+            const targetPos = seat.clone().applyMatrix4(ac.body.matrixWorld)
+
+            const bodyQ = new THREE.Quaternion()
+            ac.body.getWorldQuaternion(bodyQ)
+            const userQ = new THREE.Quaternion().setFromEuler(
+              new THREE.Euler(airplanePitch, airplaneYaw, 0, "YXZ"),
+            )
+            const targetQuat = bodyQ.clone().multiply(userQ)
+
+            camera.position.copy(targetPos)
+            camera.quaternion.copy(targetQuat)
+
+            if (Math.abs(camera.fov - 72) > 0.05) {
+              camera.fov += (72 - camera.fov) * Math.min(1, dt * 4)
+              camera.updateProjectionMatrix()
+            }
+            setSpeedLines(0, 0)
+          }
+        }
         if (dynoSnap.release > 0 && --dynoSnap.release === 0) setLoading(false)
 
         if (garage && !startedRef.current) {
@@ -1631,14 +1723,6 @@ export function startSession(ctx: SessionCtx): () => void {
               : "auto"
         }
 
-        flyby?.update(
-          dt,
-          -bp.z,
-          car.forwardSpeed,
-          startedRef.current && !raceActive,
-          bp.x,
-        )
-
         spike.ph("camera+misc")
         const renderT0 = performance.now()
         gpuTimer.begin()
@@ -1654,7 +1738,7 @@ export function startSession(ctx: SessionCtx): () => void {
         )
         ;(aa = aa ?? new AntiAlias(renderer!, scene, camera)).render(
           settingsRef.current.antiAliasing ?? "smaa",
-          settingsRef.current.motionBlur ?? 0,
+          airplaneCamActive ? 0 : (settingsRef.current.motionBlur ?? 0),
           sharpRoots(),
           settingsRef.current.upscaler === false
             ? 1
@@ -1685,7 +1769,7 @@ export function startSession(ctx: SessionCtx): () => void {
             r.setSize(w, h, false)
             aa!.render(
               settingsRef.current.antiAliasing ?? "smaa",
-              settingsRef.current.motionBlur ?? 0,
+              airplaneCamActive ? 0 : (settingsRef.current.motionBlur ?? 0),
               sharpRoots(),
               1,
               false,

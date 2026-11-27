@@ -72,16 +72,24 @@ export default function App() {
   const [started, setStarted] = useState(false)
   const [freeCam, setFreeCam] = useState(false)
   const freeCamRef = useRef(false)
+  const [airplaneCam, setAirplaneCam] = useState(false)
   const [hideUi, setHideUi] = useState(false)
   const [fov, setFov] = useState(photoState.fov)
   const [flash, setFlash] = useState(false)
   const [photoMsg, setPhotoMsg] = useState<string | null>(null)
+  useEffect(() => {
+    const onAirplaneCam = (e: Event) =>
+      setAirplaneCam((e as CustomEvent<boolean>).detail)
+    window.addEventListener("airplanecam", onAirplaneCam)
+    return () => window.removeEventListener("airplanecam", onAirplaneCam)
+  }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat && e.code !== "KeyZ") return
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return
+      if (e.code === "KeyZ") e.preventDefault()
       if (e.code === "KeyU") setHideUi((h) => !h)
       if (!freeCamRef.current) return
       if (e.code === "KeyZ")
@@ -816,6 +824,11 @@ export default function App() {
         <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 border border-white/20 bg-black/70 px-4 py-1.5 text-[12px] tracking-wide text-white backdrop-blur">
           FREE CAMERA · WASD move · mouse look · Q/E up/down · Shift sprint ·
           wheel / Z FOV ({Math.round(fov)}°) · Space photo · U hide UI · F exit
+        </div>
+      )}
+      {airplaneCam && started && !paused && !race.finished && (
+        <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 border border-white/20 bg-black/70 px-4 py-1.5 text-[12px] tracking-wide text-white backdrop-blur">
+          AIRPLANE SEAT · mouse look · Z to exit
         </div>
       )}
       {flash && (
