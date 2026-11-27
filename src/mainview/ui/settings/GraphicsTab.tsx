@@ -93,8 +93,8 @@ export function GraphicsTab({ settings, onUpdateSettings }: TabProps) {
           label="Upscaler"
           options={[
             { id: "off", label: "Off" },
-            { id: "spatial", label: "Spatial" },
-            { id: "temporal", label: "Temporal (beta)" },
+            { id: "spatial", label: "FSR1 (Spatial)" },
+            { id: "temporal", label: "FSR2-style Temporal (beta)" },
           ]}
           value={
             settings.upscaler === false

@@ -71,12 +71,12 @@ export class AntiAlias {
   private mode: AAMode | null = null
   private blurOn = false
   private upOn = false
+  private tOn = false
+  private lastCam = new THREE.Vector3()
   private scale = 1
   private upPass: UpscalePass | null = null
   private tPass: TemporalUpscalePass | null = null
-  private tOn = false
   private sceneDepth: THREE.DepthTexture | null = null
-  private lastCam = new THREE.Vector3()
   private blurPass: MotionBlurPass | null = null
   private composer: EffectComposer | null = null
   private finalPass: FinalPass | null = null
@@ -181,6 +181,7 @@ export class AntiAlias {
       this.tPass = new TemporalUpscalePass(
         this.camera as THREE.PerspectiveCamera,
         () => this.sceneDepth,
+        this.scene,
       )
       c.addPass(this.tPass)
     } else if (mode === "fxaa") c.addPass(new FXAAPass())
@@ -232,6 +233,7 @@ export class AntiAlias {
       this.aoPass.intensity = aoV / 100
       this.aoPass.animate = temporal
     }
+
     if (this.blurPass) {
       this.blurPass.strength = (blur / 100) * 1.5
       this.blurPass.maskRoots = !keepSharp
@@ -270,6 +272,9 @@ export class AntiAlias {
     }
     let restore: (() => void) | undefined
     if (this.tPass) {
+      this.tPass.setVelocityRoots(
+        !keepSharp ? [] : "isObject3D" in keepSharp ? [keepSharp] : keepSharp,
+      )
       const cam = this.camera.position
       if (cam.distanceToSquared(this.lastCam) > 64) this.tPass.reset()
       this.lastCam.copy(cam)
