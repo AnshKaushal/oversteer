@@ -290,7 +290,8 @@ export class CameraRig {
       if (
         !this.freeCamActive &&
         !this.orbiting &&
-        ((rolling && nowS - this.lastOrbit > 2.5) || this.recentering)
+        (((rolling || this.camMode >= 2) && nowS - this.lastOrbit > 2.5) ||
+          this.recentering)
       ) {
         const ck = 1 - Math.exp(-dt * (this.recentering ? 4.5 : 2.2))
         this.camYaw +=
@@ -423,7 +424,11 @@ export class CameraRig {
       const dir = _dir
         .set(0, 0, -1)
         .applyQuaternion(quat)
-        .applyAxisAngle(_UP, this.camYaw * 0.9)
+        .applyAxisAngle(
+          _UP,
+          (this.camYaw - Math.round(this.camYaw / (Math.PI * 2)) * Math.PI * 2) *
+            0.9,
+        )
       camera.position.copy(this.camPos)
       this.camLook.copy(this.camPos).addScaledVector(dir, 20)
       camera.lookAt(this.camLook)
