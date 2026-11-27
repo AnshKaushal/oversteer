@@ -94,6 +94,7 @@ export class Puddles {
   private readonly up = new THREE.Vector3(0, 1, 0)
   private readonly col = new THREE.Color()
   private reflTarget: THREE.WebGLRenderTarget | null = null
+  private reflFrame = 0
   private readonly reflCam = new THREE.PerspectiveCamera()
   private readonly reflPlane = new THREE.Plane(
     new THREE.Vector3(0, 1, 0),
@@ -318,6 +319,15 @@ export class Puddles {
       this.wet < REFLECT_MIN_WET
     )
       return
+    this.reflFrame++
+    const reuse =
+      this.reflTarget !== null &&
+      (this.wet < 0.3 || this.carSpeed > 20) &&
+      this.reflFrame % 2 === 0
+    if (reuse) {
+      this.reflUniforms.uReflOn.value = 1
+      return
+    }
     renderer.getDrawingBufferSize(this.size)
     const scale = 0.2 + (0.5 * Math.min(100, quality)) / 100
     const k = scale * Math.min(1, Math.max(0.4, internalScale))
