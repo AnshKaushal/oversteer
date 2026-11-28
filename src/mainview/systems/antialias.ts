@@ -173,7 +173,7 @@ export class AntiAlias {
       this.finalPass.getAO = () => {
         const tex = ao.texture
         const depth = ao.depthTexture
-        return tex && depth ? { tex, depth } : null
+        return tex && depth ? { tex, depth, proj: ao.projVec } : null
       }
     }
     c.addPass(this.finalPass)
@@ -184,6 +184,7 @@ export class AntiAlias {
         this.scene,
       )
       c.addPass(this.tPass)
+      this.aoPass?.setMotion(this.tPass.jitter, this.tPass.unjitteredVP)
     } else if (mode === "fxaa") c.addPass(new FXAAPass())
     else if (mode === "smaa") c.addPass(new SMAAPass())
     if (up && !temporal) {
@@ -276,7 +277,10 @@ export class AntiAlias {
         !keepSharp ? [] : "isObject3D" in keepSharp ? [keepSharp] : keepSharp,
       )
       const cam = this.camera.position
-      if (cam.distanceToSquared(this.lastCam) > 64) this.tPass.reset()
+      if (cam.distanceToSquared(this.lastCam) > 64) {
+        this.tPass.reset()
+        this.aoPass?.reset()
+      }
       this.lastCam.copy(cam)
       restore = this.tPass.beginFrame()
     }

@@ -198,6 +198,10 @@ export class TemporalUpscalePass extends Pass {
   private srcW = 1
   private srcH = 1
   readonly jitter = new THREE.Vector2()
+  /** Current frame's unjittered view-projection (valid after beginFrame). */
+  get unjitteredVP(): THREE.Matrix4 {
+    return this.unjVP
+  }
 
   private readonly velTarget = new THREE.WebGLRenderTarget(1, 1, {
     type: THREE.FloatType, // depth is compared at ~1e-4; half floats are too coarse near 1.0

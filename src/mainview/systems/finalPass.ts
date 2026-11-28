@@ -7,7 +7,7 @@ export class FinalPass extends Pass {
   private cs: string | null = null
   private tm: THREE.ToneMapping | null = null
   private hasAO = false
-  getAO: () => { tex: THREE.Texture; depth: THREE.Texture } | null = () => null
+  getAO: () => { tex: THREE.Texture; depth: THREE.Texture; proj: THREE.Vector4 } | null = () => null
 
   constructor() {
     super()
@@ -19,6 +19,7 @@ export class FinalPass extends Pass {
         sharpen: { value: 0 },
         tAO: { value: null },
         tDepth: { value: null },
+        proj: { value: new THREE.Vector4() },
         size: { value: new THREE.Vector2(1, 1) },
         aoSize: { value: new THREE.Vector2(1, 1) },
       },
@@ -38,9 +39,11 @@ export class FinalPass extends Pass {
         #ifdef USE_AO
         uniform sampler2D tAO, tDepth;
         uniform vec2 size, aoSize;
+        uniform vec4 proj;
+        float linD(float d){ return abs(proj.w / (d * 2.0 - 1.0 + proj.z)); }
         float aoFactor(vec2 uv){
           vec2 ip = floor(uv * size);
-          float d0 = texture2D(tDepth, (ip + 0.5) / size).x;
+          float d0 = linD(texture2D(tDepth, (ip + 0.5) / size).x);
           vec2 hp = (ip + 0.5) * 0.5 - 0.5;
           vec2 c = floor(hp + 0.5);
           float sum = 0.0, ws = 0.0;
@@ -48,9 +51,9 @@ export class FinalPass extends Pass {
             for (int x = -1; x <= 1; x++) {
               vec2 q = clamp(c + vec2(float(x), float(y)), vec2(0.0), aoSize - 1.0);
               vec2 fp = min(q * 2.0, size - 1.0);
-              float d = texture2D(tDepth, (fp + 0.5) / size).x;
+              float d = linD(texture2D(tDepth, (fp + 0.5) / size).x);
               vec2 o = q - hp;
-              float w = exp(-dot(o, o) * 0.9) * exp(-abs(d - d0) * 6000.0);
+              float w = exp(-dot(o, o) * 0.9) * (exp(-abs(d - d0) / max(d0, 1e-3) * 40.0) + 1e-3);
               sum += texture2D(tAO, (q + 0.5) / aoSize).r * w;
               ws += w;
             }
@@ -129,6 +132,7 @@ export class FinalPass extends Pass {
     if (ao) {
       u.tAO.value = ao.tex
       u.tDepth.value = ao.depth
+      u.proj.value.copy(ao.proj)
       u.size.value.set(readBuffer.width, readBuffer.height)
       u.aoSize.value.set(
         Math.max(1, (readBuffer.width + 1) >> 1),

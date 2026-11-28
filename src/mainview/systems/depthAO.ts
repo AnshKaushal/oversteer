@@ -12,7 +12,7 @@ precision highp float;
 precision highp int;
 uniform highp sampler2D tDepth;
 uniform vec4 proj;
-uniform vec2 size;
+uniform vec2 size, jitter;
 uniform float radius, intensity, phase;
 uniform int taps;
 out vec4 outColor;
@@ -22,7 +22,9 @@ vec3 viewPos(ivec2 p, out bool sky) {
   float d = texelFetch(tDepth, p, 0).x;
   sky = d >= 0.99999;
   float zv = -proj.w / (d * 2.0 - 1.0 + proj.z);
-  vec2 ndc = (vec2(p) + 0.5) / size * 2.0 - 1.0;
+  // Texel p holds the scene at (p + 0.5 + jitter): reconstruct geometry from the
+  // unjittered position so the AO does not shift with the sub-pixel jitter.
+  vec2 ndc = (vec2(p) + 0.5 + jitter) / size * 2.0 - 1.0;
   return vec3(ndc / proj.xy * (-zv), zv);
 }
 
@@ -69,6 +71,51 @@ void main() {
 }
 `
 
+// Temporal accumulation of the noisy AO: reprojects last frame's AO (with depth
+// rejection) so the result is stable under camera motion and sub-pixel jitter.
+// .r = AO, .g = view distance (for next frame's rejection test).
+const TEMPORAL_FRAG = `
+precision highp float;
+precision highp int;
+uniform highp sampler2D tDepth;
+uniform sampler2D tRaw, tHist;
+uniform vec4 proj;
+uniform vec2 size, aoSize;
+uniform mat4 invVPu, prevVPu;
+uniform float histOn;
+out vec4 outColor;
+void main() {
+  ivec2 q = ivec2(gl_FragCoord.xy);
+  ivec2 mxq = ivec2(aoSize) - 1;
+  float ao = texelFetch(tRaw, q, 0).r;
+  float d = texelFetch(tDepth, clamp(q * 2, ivec2(0), ivec2(size) - 1), 0).x;
+  bool sky = d >= 0.99999;
+  float dist = sky ? 1e4 : proj.w / (d * 2.0 - 1.0 + proj.z);
+  float res = ao;
+  if (histOn > 0.5 && !sky) {
+    vec2 ndc = (vec2(q) * 2.0 + 1.0) / size * 2.0 - 1.0;
+    vec4 w = invVPu * vec4(ndc, d * 2.0 - 1.0, 1.0);
+    w /= w.w;
+    vec4 pc = prevVPu * w;
+    vec2 puv = (pc.xy / pc.w) * 0.5 + 0.5;
+    if (pc.w > 0.0 && all(greaterThan(puv, vec2(0.0))) && all(lessThan(puv, vec2(1.0)))) {
+      vec2 h = texture(tHist, puv).rg;
+      float rel = abs(h.g - pc.w) / pc.w;
+      float conf = 1.0 - smoothstep(0.02, 0.06, rel);
+      float lo = ao, hi = ao;
+      for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++) {
+          float v = texelFetch(tRaw, clamp(q + ivec2(x, y), ivec2(0), mxq), 0).r;
+          lo = min(lo, v); hi = max(hi, v);
+        }
+      float hc = clamp(h.r, lo - 0.06, hi + 0.06);
+      res = mix(ao, hc, conf * 0.92);
+    }
+  }
+  outColor = vec4(res, dist, 0.0, 1.0);
+}
+`
+
 const COPY_FRAG = `
 precision highp float;
 precision highp int;
@@ -91,12 +138,20 @@ void main() { outColor = vec4(1.0); }
 export class DepthAOPass extends Pass {
   private readonly mat: THREE.RawShaderMaterial
   private readonly quad: FullScreenQuad
-  private ao: THREE.WebGLRenderTarget | null = null
+  private raw: THREE.WebGLRenderTarget | null = null
+  private outs: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] | null = null
+  private latest = 0
+  private hasHist = false
+  private readonly prevVP = new THREE.Matrix4()
+  private motionVP: THREE.Matrix4 | null = null
+  private motionJ: THREE.Vector2 | null = null
   private depthCopy: THREE.WebGLRenderTarget | null = null
   private readonly copyMat: THREE.RawShaderMaterial
   private readonly copyQuad: FullScreenQuad
   private readonly clearMat: THREE.RawShaderMaterial
   private readonly clearQuad: FullScreenQuad
+  private readonly tMat: THREE.RawShaderMaterial
+  private readonly tQuad: FullScreenQuad
 
   constructor(
     private readonly camera: THREE.PerspectiveCamera,
@@ -109,6 +164,7 @@ export class DepthAOPass extends Pass {
         tDepth: { value: null },
         proj: { value: new THREE.Vector4() },
         size: { value: new THREE.Vector2(1, 1) },
+        jitter: { value: new THREE.Vector2() },
         radius: { value: 0.6 },
         intensity: { value: 0 },
         phase: { value: 0 },
@@ -116,6 +172,24 @@ export class DepthAOPass extends Pass {
       },
       vertexShader: VERT,
       fragmentShader: FRAG,
+      depthTest: false,
+      depthWrite: false,
+    })
+    this.tMat = new THREE.RawShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      uniforms: {
+        tDepth: { value: null },
+        tRaw: { value: null },
+        tHist: { value: null },
+        proj: { value: this.mat.uniforms.proj.value },
+        size: { value: new THREE.Vector2(1, 1) },
+        aoSize: { value: new THREE.Vector2(1, 1) },
+        invVPu: { value: new THREE.Matrix4() },
+        prevVPu: { value: new THREE.Matrix4() },
+        histOn: { value: 0 },
+      },
+      vertexShader: VERT,
+      fragmentShader: TEMPORAL_FRAG,
       depthTest: false,
       depthWrite: false,
     })
@@ -135,12 +209,23 @@ export class DepthAOPass extends Pass {
       depthWrite: false,
     })
     this.quad = new FullScreenQuad(this.mat)
+    this.tQuad = new FullScreenQuad(this.tMat)
     this.copyQuad = new FullScreenQuad(this.copyMat)
     this.clearQuad = new FullScreenQuad(this.clearMat)
   }
 
+  /** With the temporal upscaler: accumulate AO over frames (needs its jitter + unjittered view-projection). */
   animate = false
   private frame = 0
+
+  setMotion(jitter: THREE.Vector2, unjitteredVP: THREE.Matrix4) {
+    this.motionJ = jitter
+    this.motionVP = unjitteredVP
+  }
+
+  reset() {
+    this.hasHist = false
+  }
 
   set intensity(v: number) {
     this.mat.uniforms.intensity.value = v
@@ -153,7 +238,12 @@ export class DepthAOPass extends Pass {
   }
 
   get texture(): THREE.Texture | null {
-    return this.ao ? this.ao.texture : null
+    return this.outs ? this.outs[this.latest].texture : null
+  }
+
+  /** (e10, e14) etc. packed as the AO shader expects; shared with the final pass. */
+  get projVec(): THREE.Vector4 {
+    return this.mat.uniforms.proj.value
   }
 
   render(
@@ -166,13 +256,18 @@ export class DepthAOPass extends Pass {
       h = readBuffer.height
     const aw = Math.max(1, (w + 1) >> 1),
       ah = Math.max(1, (h + 1) >> 1)
-    if (!this.ao || this.ao.width !== aw || this.ao.height !== ah) {
-      this.ao?.dispose()
-      this.ao = new THREE.WebGLRenderTarget(aw, ah, {
-        type: THREE.HalfFloatType,
-        format: THREE.RGBAFormat,
-        depthBuffer: false,
-      })
+    if (!this.outs || this.outs[0].width !== aw || this.outs[0].height !== ah) {
+      this.outs?.forEach((t) => t.dispose())
+      this.raw?.dispose()
+      const mk = () =>
+        new THREE.WebGLRenderTarget(aw, ah, {
+          type: THREE.HalfFloatType,
+          format: THREE.RGBAFormat,
+          depthBuffer: false,
+        })
+      this.outs = [mk(), mk()]
+      this.raw = mk()
+      this.hasHist = false
     }
     if (
       !this.depthCopy ||
@@ -188,29 +283,60 @@ export class DepthAOPass extends Pass {
         depthBuffer: false,
       })
     }
-    // Neutralise last frame's AO before doing anything that can bail out.
-    renderer.setRenderTarget(this.ao)
+    const outs = this.outs!
+    const rdIdx = this.latest
+    const wrIdx = 1 - rdIdx
+    // Neutralise the target before doing anything that can bail out.
+    renderer.setRenderTarget(outs[wrIdx])
     this.clearQuad.render(renderer)
+    this.latest = wrIdx
     const depth = this.getDepth()
-    if (!depth) return
+    if (!depth) {
+      this.hasHist = false
+      return
+    }
     const dim = depth.image as { width?: number; height?: number } | undefined
-    if (dim && (dim.width !== w || dim.height !== h)) return
+    if (dim && (dim.width !== w || dim.height !== h)) {
+      this.hasHist = false
+      return
+    }
     this.copyMat.uniforms.tDepth.value = depth
     renderer.setRenderTarget(this.depthCopy)
     this.copyQuad.render(renderer)
+    const temporal = this.animate && !!this.motionVP && !!this.motionJ
     const u = this.mat.uniforms
     u.tDepth.value = depth
     const e = this.camera.projectionMatrix.elements
     u.proj.value.set(e[0], e[5], e[10], e[14])
     u.size.value.set(w, h)
-    u.phase.value = this.animate ? this.frame++ % 16 : 0
-    u.taps.value = this.animate ? 8 : 12
-    renderer.setRenderTarget(this.ao)
+    if (temporal) u.jitter.value.copy(this.motionJ!)
+    else u.jitter.value.set(0, 0)
+    u.phase.value = temporal ? this.frame++ % 16 : 0
+    u.taps.value = temporal ? 10 : 12
+    renderer.setRenderTarget(temporal ? this.raw : outs[wrIdx])
     this.quad.render(renderer)
+    if (!temporal) {
+      this.hasHist = false
+      return
+    }
+    const t = this.tMat.uniforms
+    t.tDepth.value = depth
+    t.tRaw.value = this.raw!.texture
+    t.tHist.value = outs[rdIdx].texture
+    t.size.value.set(w, h)
+    t.aoSize.value.set(aw, ah)
+    t.invVPu.value.copy(this.motionVP!).invert()
+    t.prevVPu.value.copy(this.prevVP)
+    t.histOn.value = this.hasHist ? 1 : 0
+    renderer.setRenderTarget(outs[wrIdx])
+    this.tQuad.render(renderer)
+    this.prevVP.copy(this.motionVP!)
+    this.hasHist = true
   }
 
   dispose() {
-    this.ao?.dispose()
+    this.outs?.forEach((t) => t.dispose())
+    this.raw?.dispose()
     this.depthCopy?.dispose()
     this.copyMat.dispose()
     this.copyQuad.dispose()
@@ -218,5 +344,7 @@ export class DepthAOPass extends Pass {
     this.clearQuad.dispose()
     this.mat.dispose()
     this.quad.dispose()
+    this.tMat.dispose()
+    this.tQuad.dispose()
   }
 }
