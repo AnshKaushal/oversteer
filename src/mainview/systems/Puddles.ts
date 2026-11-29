@@ -303,6 +303,12 @@ export class Puddles {
     this.prewarmReflection(renderer, scene, camera)
   }
 
+  private readonly reflDummy = (() => {
+    const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)
+    t.needsUpdate = true
+    return t
+  })()
+
   renderReflection(
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
@@ -375,11 +381,14 @@ export class Puddles {
     this.mesh.visible = false
     renderer.shadowMap.autoUpdate = false
     renderer.clippingPlanes = this.reflPlanes
+    const reflTex = this.reflUniforms.uRefl.value
+    this.reflUniforms.uRefl.value = this.reflDummy
     renderer.setRenderTarget(this.reflTarget)
     renderer.clear()
     around?.(true)
     renderer.render(scene, rc)
     around?.(false)
+    this.reflUniforms.uRefl.value = reflTex
     renderer.setRenderTarget(prevTarget)
     renderer.clippingPlanes = prevClip
     renderer.shadowMap.autoUpdate = prevAuto

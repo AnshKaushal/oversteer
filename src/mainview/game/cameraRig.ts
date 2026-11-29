@@ -426,7 +426,8 @@ export class CameraRig {
         .applyQuaternion(quat)
         .applyAxisAngle(
           _UP,
-          (this.camYaw - Math.round(this.camYaw / (Math.PI * 2)) * Math.PI * 2) *
+          (this.camYaw -
+            Math.round(this.camYaw / (Math.PI * 2)) * Math.PI * 2) *
             0.9,
         )
       camera.position.copy(this.camPos)

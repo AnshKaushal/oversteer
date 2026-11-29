@@ -5,7 +5,6 @@ import { makeGlowTexture } from "./GlowTexture"
 export const FENCE_PAST_ENDS = 40
 export const FENCE_OFFSET = 60
 
-
 export interface LocalLamp {
   x: number
   y: number

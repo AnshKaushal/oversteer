@@ -68,7 +68,11 @@ import type * as RAPIER from "@dimforge/rapier3d-compat"
 import { WORLD } from "../data/world"
 import { getCar } from "../data/cars"
 import { Garage } from "../systems/Garage"
-import { placeSurface, resolvePills, pointerOverOpenBoard } from "../systems/garageBoard"
+import {
+  placeSurface,
+  resolvePills,
+  pointerOverOpenBoard,
+} from "../systems/garageBoard"
 import { SURFACES } from "../systems/garageSurfaces"
 import { dynoSnap, getFocus } from "../systems/garageFocus"
 import { dyno } from "../systems/dyno"
@@ -219,7 +223,8 @@ export function startSession(ctx: SessionCtx): () => void {
         const upload = (o: THREE.Object3D) =>
           o.traverse((c) => {
             const m = (c as THREE.Mesh).material as
-              THREE.MeshStandardMaterial | undefined
+              | THREE.MeshStandardMaterial
+              | undefined
             if (m?.map) renderer!.initTexture(m.map)
           })
         const nextFrame = () =>
@@ -290,7 +295,8 @@ export function startSession(ctx: SessionCtx): () => void {
         precompile: async (o) => {
           o.traverse((c) => {
             const m = (c as THREE.Mesh).material as
-              THREE.MeshStandardMaterial | undefined
+              | THREE.MeshStandardMaterial
+              | undefined
             if (m?.map) renderer!.initTexture(m.map)
           })
           await (aa
@@ -543,7 +549,10 @@ export function startSession(ctx: SessionCtx): () => void {
             }
             activeRivalsRef.current = rivals
             activeTrafficRef.current = trafficCars
-            car.reset(new THREE.Vector3(rb.playerX, rb.playerY, rb.playerZ), slotYaw)
+            car.reset(
+              new THREE.Vector3(rb.playerX, rb.playerY, rb.playerZ),
+              slotYaw,
+            )
             const hold = holdInput()
             for (let i = 0; i < 120; i++) {
               car.update(FIXED_DT, hold)
@@ -594,7 +603,6 @@ export function startSession(ctx: SessionCtx): () => void {
       let prevAirplaneCamState = false
       let airplaneYaw = 0
       let airplanePitch = 0
-      // (direct camera lock; no smoothing buffers needed)
       const smoke = new TireSmoke()
       scene.add(smoke.points)
       flyby?.setSmoke(smoke)
@@ -980,7 +988,8 @@ export function startSession(ctx: SessionCtx): () => void {
           }
         }
         const doReset = inp.resetPressed
-        const gh0 = wm.groundHeightAt?.(body.translation().x, body.translation().z) ?? 0
+        const gh0 =
+          wm.groundHeightAt?.(body.translation().x, body.translation().z) ?? 0
         const fellOut = body.translation().y < gh0 - 3
         const bq0 = body.rotation()
         const upY0 = 1 - 2 * (bq0.x * bq0.x + bq0.z * bq0.z)
@@ -1123,15 +1132,15 @@ export function startSession(ctx: SessionCtx): () => void {
             const playerInp =
               rig.freeCamActive || airplaneCamActive
                 ? {
-                  throttle: 0,
-                  brake: 0,
-                  steer: 0,
-                  handbrake: false,
-                  ...ZERO_EDGES,
-                }
-              : !playerFinished || postFinishFree
-                ? subInp
-                : holdInput()
+                    throttle: 0,
+                    brake: 0,
+                    steer: 0,
+                    handbrake: false,
+                    ...ZERO_EDGES,
+                  }
+                : !playerFinished || postFinishFree
+                  ? subInp
+                  : holdInput()
             let lockT: { x: number; y: number; z: number } | null = null
             let lockR: { x: number; y: number; z: number; w: number } | null =
               null
@@ -1244,10 +1253,7 @@ export function startSession(ctx: SessionCtx): () => void {
         syncVisual(visual, car, dt, gridLocked)
         if (garage && !startedRef.current) {
           dyno.tick(dt)
-          if (
-            dynoSnap.pending &&
-            dyno.active === (getFocus() === "dyno")
-          ) {
+          if (dynoSnap.pending && dyno.active === (getFocus() === "dyno")) {
             dynoSnap.pending = false
             garage.snapDynoLift()
             rig.snapGarageCamera()
@@ -1718,7 +1724,8 @@ export function startSession(ctx: SessionCtx): () => void {
             renderer!.domElement.clientHeight,
           )
           renderer!.domElement.style.pointerEvents =
-            (focused && focused !== "dyno") || (!focused && pointerOverOpenBoard())
+            (focused && focused !== "dyno") ||
+            (!focused && pointerOverOpenBoard())
               ? "none"
               : "auto"
         }

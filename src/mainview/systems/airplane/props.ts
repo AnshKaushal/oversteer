@@ -78,7 +78,8 @@ export function findProps(model: THREE.Object3D): PropDisc[] {
     (d.node as THREE.Mesh).geometry.getAttribute("position").count
   for (const d of kept) {
     const cur = best.get(d.node.parent as THREE.Object3D)
-    if (!cur || verts(d) > verts(cur)) best.set(d.node.parent as THREE.Object3D, d)
+    if (!cur || verts(d) > verts(cur))
+      best.set(d.node.parent as THREE.Object3D, d)
   }
   return [...best.values()]
 }
@@ -99,7 +100,11 @@ export function extractFans(
   const keep: number[] = []
   const v = new THREE.Vector3()
   for (let t = 0; t < tri; t++) {
-    const ids = [index.getX(t * 3), index.getX(t * 3 + 1), index.getX(t * 3 + 2)]
+    const ids = [
+      index.getX(t * 3),
+      index.getX(t * 3 + 1),
+      index.getX(t * 3 + 2),
+    ]
     let zc = 0
     let xc = 0
     let lo = Infinity
@@ -112,7 +117,10 @@ export function extractFans(
       hi = Math.max(hi, v.z)
     }
     const inSlab =
-      zc >= fan.zMin && zc <= fan.zMax && lo >= fan.zMin - 10 && hi <= fan.zMax + 25
+      zc >= fan.zMin &&
+      zc <= fan.zMax &&
+      lo >= fan.zMin - 10 &&
+      hi <= fan.zMax + 25
     if (inSlab) sides[xc < 0 ? "l" : "r"].push(...ids)
     else keep.push(...ids)
   }

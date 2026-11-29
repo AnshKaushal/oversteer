@@ -199,7 +199,8 @@ export function createPerfHud(scene: THREE.Scene, ctx: SessionCtx) {
           submitMs: renderMax,
           gpuMs,
           heaviest,
-          flags: `${basicMat ? "[F4 basic materials] " : ""}${shadowsOff ? "[F5 shadows off]" : ""}`.trim(),
+          flags:
+            `${basicMat ? "[F4 basic materials] " : ""}${shadowsOff ? "[F5 shadows off]" : ""}`.trim(),
         })
       }
     }

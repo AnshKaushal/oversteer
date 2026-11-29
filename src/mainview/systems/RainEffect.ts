@@ -46,7 +46,10 @@ export class RainEffect {
   private readonly splatSizeAttr = new THREE.BufferAttribute(this.splatSize, 1)
   private readonly splatRotAttr = new THREE.BufferAttribute(this.splatRot, 1)
   private readonly splatVarAttr = new THREE.BufferAttribute(this.splatVar, 1)
-  private readonly splatAlphaAttr = new THREE.BufferAttribute(this.splatAlpha, 1)
+  private readonly splatAlphaAttr = new THREE.BufferAttribute(
+    this.splatAlpha,
+    1,
+  )
   private splatCursor = 0
   private readonly splats: THREE.Points
 

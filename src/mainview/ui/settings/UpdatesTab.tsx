@@ -15,10 +15,7 @@ export function UpdatesTab() {
   }
   return (
     <Section title="Updates">
-      <Row
-        label="Check for updates"
-        hint={message || ""}
-      >
+      <Row label="Check for updates" hint={message || ""}>
         <ActionButton onClick={check} disabled={checking}>
           {checking ? "Checking…" : "Check now"}
         </ActionButton>

@@ -12,7 +12,11 @@ function check(name: string, cond: boolean, extra?: unknown) {
 const c = new SkyClock(7)
 c.setHour(8)
 for (let i = 0; i < 4 * 60; i++) c.update(0.25)
-check("1 real second = 1 game minute", Math.abs(c.minutes - (8 * 60 + 60)) < 1, c.minutes)
+check(
+  "1 real second = 1 game minute",
+  Math.abs(c.minutes - (8 * 60 + 60)) < 1,
+  c.minutes,
+)
 
 const day = new SkyClock(1)
 day.configure({ weatherLive: false, fixed: "day" })
@@ -30,8 +34,15 @@ storm.configure({ timeLive: false, weatherLive: false, fixed: "day-storm" })
 storm.setHour(12)
 for (let i = 0; i < 4 * 120; i++) storm.update(0.25)
 check("forced storm at noon: lamps on", storm.state.lamps)
-check("forced storm: raining + lightning", storm.state.rain > 0.5 && storm.state.preset.lightning)
-check("storm soaks road", storm.state.wetness > 0.7 && storm.state.surface === "storm", storm.state.wetness)
+check(
+  "forced storm: raining + lightning",
+  storm.state.rain > 0.5 && storm.state.preset.lightning,
+)
+check(
+  "storm soaks road",
+  storm.state.wetness > 0.7 && storm.state.surface === "storm",
+  storm.state.wetness,
+)
 storm.configure({ weatherLive: true })
 let dried = false
 const calm = new SkyClock(3)

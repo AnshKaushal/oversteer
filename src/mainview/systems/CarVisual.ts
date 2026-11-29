@@ -56,7 +56,14 @@ function getContactShadowTex(): THREE.Texture {
   canvas.width = size
   canvas.height = size
   const ctx = canvas.getContext("2d")!
-  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+  const g = ctx.createRadialGradient(
+    size / 2,
+    size / 2,
+    0,
+    size / 2,
+    size / 2,
+    size / 2,
+  )
   g.addColorStop(0, "rgba(0,0,0,0.55)")
   g.addColorStop(0.5, "rgba(0,0,0,0.25)")
   g.addColorStop(1, "rgba(0,0,0,0)")
@@ -187,7 +194,12 @@ export class CarVisual {
         const mats = Array.isArray(o.material) ? o.material : [o.material]
         for (let mi = 0; mi < mats.length; mi++) {
           const m = mats[mi]
-          if (m && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && m.metalness > 0.6) {
+          if (
+            m &&
+            m.isMeshStandardMaterial &&
+            !m.isMeshPhysicalMaterial &&
+            m.metalness > 0.6
+          ) {
             const name = `${m.name} ${o.name}`.toLowerCase()
             const isPlayer = opts?.isPlayer ?? false
             if (

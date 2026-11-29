@@ -13,7 +13,10 @@ export interface River {
 export interface Hydrology {
   river: River
   lake: typeof LAKE
-  riverNear(x: number, z: number): { dist: number; halfW: number; level: number; i: number }
+  riverNear(
+    x: number,
+    z: number,
+  ): { dist: number; halfW: number; level: number; i: number }
 }
 
 export function carveLake(hm: Heightmap) {
@@ -32,8 +35,7 @@ export function carveLake(hm: Heightmap) {
       if (d > reach) continue
       const k = j * hm.stride + i
       const orig = hm.data[k]
-      const bowl =
-        d < r ? level - depth * (1 - (d / r) * (d / r)) : level + 0.5
+      const bowl = d < r ? level - depth * (1 - (d / r) * (d / r)) : level + 0.5
       const m = 1 - smoothstep(r, r + 40, d)
       hm.data[k] = lerp(orig, bowl, m)
     }
@@ -50,7 +52,8 @@ export function buildRiver(hm: Heightmap, from: Pt): River {
     for (let i = 0; i < n; i++) {
       const x = grid.wx(i)
       const z = grid.wz(j)
-      if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 14) grid.blocked[j * n + i] = 1
+      if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 14)
+        grid.blocked[j * n + i] = 1
     }
   let best: Pt[] | null = null
   const goals: Pt[] = []
@@ -122,9 +125,15 @@ export function carveRiver(
     const hw = river.halfW[i]
     const reach = hw + 60
     const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach + hm.half) / c))
-    const i1 = Math.min(stride - 1, Math.ceil((Math.max(ax, bx) + reach + hm.half) / c))
+    const i1 = Math.min(
+      stride - 1,
+      Math.ceil((Math.max(ax, bx) + reach + hm.half) / c),
+    )
     const j0 = Math.max(0, Math.floor((Math.min(az, bz) - reach + hm.half) / c))
-    const j1 = Math.min(stride - 1, Math.ceil((Math.max(az, bz) + reach + hm.half) / c))
+    const j1 = Math.min(
+      stride - 1,
+      Math.ceil((Math.max(az, bz) + reach + hm.half) / c),
+    )
     const dx = bx - ax
     const dz = bz - az
     const len2 = dx * dx + dz * dz
@@ -149,8 +158,6 @@ export function carveRiver(
     const bed = tgt[k] - 1.9
     const orig = hm.data[k]
     const bank = bed + Math.max(0, d - hw) * 0.78
-    // Channel AND banks are built to the water level: on a sideways slope the
-    // low bank is filled so the water surface never hangs in mid-air.
     const base = Math.min(orig, bank)
     const floorY = tgt[k] - 0.2 - Math.max(0, d - hw - 2) * 0.5
     hm.data[k] = d <= hw ? bed : Math.max(base, floorY)

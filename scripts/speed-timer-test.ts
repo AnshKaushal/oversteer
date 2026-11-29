@@ -32,7 +32,10 @@ for (const dt of [1 / 30, 1 / 60, 1 / 144]) {
   t.update(v, 0.01)
   for (let s = 0; s < 1000; s++) t.update((v = Math.max(0, v - a * 0.01)), 0.01)
   const r = at(t, 0)
-  ok(r.state === "done" && Math.abs((r.time ?? 0) - 100 / a) < 0.02, "100-0 timed")
+  ok(
+    r.state === "done" && Math.abs((r.time ?? 0) - 100 / a) < 0.02,
+    "100-0 timed",
+  )
 }
 {
   const t = new SpeedTimer()
@@ -54,7 +57,10 @@ for (const dt of [1 / 30, 1 / 60, 1 / 144]) {
     if (st !== prev) flips++
     prev = st
   }
-  ok(flips <= 1 && at(t, 0).state === "armed", `jitter keeps it armed (${flips} flips)`)
+  ok(
+    flips <= 1 && at(t, 0).state === "armed",
+    `jitter keeps it armed (${flips} flips)`,
+  )
   let v = 0
   const launch0 = 300 * dt
   for (let s = 0; s < 8 / dt; s++) t.update((v += a * dt), dt)

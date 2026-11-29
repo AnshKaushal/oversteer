@@ -1,10 +1,6 @@
 import * as THREE from "three"
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js"
 
-// Port of Three.js FSR1Node (three/examples/jsm/tsl/display/FSR1Node.js)
-// EASU (Edge-Adaptive Spatial Upsampling) + RCAS (Robust Contrast-Adaptive Sharpening).
-// Official node is TSL/WebGPU-only; this is the same algorithm as a WebGL Pass.
-
 const VERT = `
 precision highp float;
 in vec3 position;

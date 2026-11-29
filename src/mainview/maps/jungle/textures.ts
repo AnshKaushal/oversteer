@@ -16,13 +16,25 @@ function finish(c: HTMLCanvasElement, repeat = true) {
   return t
 }
 
-function speckle(g: CanvasRenderingContext2D, w: number, h: number, base: [number, number, number], spread: number, n: number) {
+function speckle(
+  g: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  base: [number, number, number],
+  spread: number,
+  n: number,
+) {
   g.fillStyle = `rgb(${base[0]},${base[1]},${base[2]})`
   g.fillRect(0, 0, w, h)
   for (let i = 0; i < n; i++) {
     const d = (Math.random() - 0.5) * spread
     g.fillStyle = `rgb(${base[0] + d},${base[1] + d},${base[2] + d})`
-    g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2)
+    g.fillRect(
+      Math.random() * w,
+      Math.random() * h,
+      1 + Math.random() * 2,
+      1 + Math.random() * 2,
+    )
   }
 }
 
@@ -58,7 +70,12 @@ export function detailTexture() {
   for (let i = 0; i < 9000; i++) {
     const d = Math.floor(Math.random() * 60)
     g.fillStyle = `rgba(${200 + d},${200 + d},${200 + d},0.55)`
-    g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 3, 1 + Math.random() * 3)
+    g.fillRect(
+      Math.random() * 256,
+      Math.random() * 256,
+      1 + Math.random() * 3,
+      1 + Math.random() * 3,
+    )
   }
   const t = finish(c)
   t.colorSpace = THREE.SRGBColorSpace

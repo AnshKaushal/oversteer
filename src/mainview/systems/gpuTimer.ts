@@ -15,7 +15,9 @@ export class GpuTimer {
     const g = gl as WebGL2RenderingContext
     this.gl = typeof g.createQuery === "function" ? g : null
     this.ext = this.gl
-      ? (this.gl.getExtension("EXT_disjoint_timer_query_webgl2") as GpuTimer["ext"])
+      ? (this.gl.getExtension(
+          "EXT_disjoint_timer_query_webgl2",
+        ) as GpuTimer["ext"])
       : null
   }
 

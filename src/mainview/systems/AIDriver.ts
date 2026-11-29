@@ -405,7 +405,7 @@ export class AIDriver implements RaceDriver {
         throttleTarget = 0
         brakeTarget = Math.max(
           brakeTarget,
-          clamp((speedKmh - cruising) / 18, 0.15, 0.6),
+          clamp((speedKmh - cruising - 6) / 18, 0, 0.6),
         )
       } else if (speedKmh > cruising - 8) {
         throttleTarget = Math.min(throttleTarget, 0.3)

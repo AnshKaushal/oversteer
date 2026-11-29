@@ -80,7 +80,8 @@ export class TerrainGen {
     const islet = 170 + this.n3.fbm(x / 90, z / 90, 2) * 40 - Math.hypot(ix, iz)
     const ix2 = x + 2300
     const iz2 = z - 1450
-    const islet2 = 120 + this.n3.fbm(x / 80 + 9, z / 80, 2) * 30 - Math.hypot(ix2, iz2)
+    const islet2 =
+      120 + this.n3.fbm(x / 80 + 9, z / 80, 2) * 30 - Math.hypot(ix2, iz2)
     if (islet > f) f = islet
     if (islet2 > f) f = islet2
     return f
@@ -125,7 +126,11 @@ export class TerrainGen {
       h = lerp(h, Math.min(h, 1.9 + f * 0.016), beach * (1 - cliff))
     }
     const inland = smoothstep(30, 560, f)
-    const region = clamp(0.5 + this.n1.fbm(x / 1500 + 7, z / 1500 - 5, 2) * 1.4, 0.15, 1)
+    const region = clamp(
+      0.5 + this.n1.fbm(x / 1500 + 7, z / 1500 - 5, 2) * 1.4,
+      0.15,
+      1,
+    )
     let mount = 0
     for (const ft of FEATURES) mount += this.feature(ft, x, z)
     const warpX = x + this.n2.fbm(x / 500, z / 500, 3) * 260

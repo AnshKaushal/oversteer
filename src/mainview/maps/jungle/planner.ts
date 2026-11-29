@@ -40,10 +40,16 @@ export class PlanGrid {
     return j * this.cell - this.half
   }
   ix(x: number) {
-    return Math.min(this.n - 1, Math.max(0, Math.round((x + this.half) / this.cell)))
+    return Math.min(
+      this.n - 1,
+      Math.max(0, Math.round((x + this.half) / this.cell)),
+    )
   }
   iz(z: number) {
-    return Math.min(this.n - 1, Math.max(0, Math.round((z + this.half) / this.cell)))
+    return Math.min(
+      this.n - 1,
+      Math.max(0, Math.round((z + this.half) / this.cell)),
+    )
   }
 
   nearestOpen(x: number, z: number, maxR = 12): number {
@@ -144,12 +150,7 @@ export interface PlanOpts {
   riverGrade?: boolean
 }
 
-export function planPath(
-  g: PlanGrid,
-  a: Pt,
-  b: Pt,
-  o: PlanOpts,
-): Pt[] | null {
+export function planPath(g: PlanGrid, a: Pt, b: Pt, o: PlanOpts): Pt[] | null {
   const n = g.n
   const start = g.nearestOpen(a.x, a.z)
   const goal = g.nearestOpen(b.x, b.z)
@@ -160,8 +161,7 @@ export function planPath(
   const from = new Int32Array(n * n).fill(-1)
   const closed = new Uint8Array(n * n)
   const heap = new Heap()
-  const heur = (i: number, j: number) =>
-    Math.hypot(i - gi, j - gj) * g.cell
+  const heur = (i: number, j: number) => Math.hypot(i - gi, j - gj) * g.cell
   gScore[start] = 0
   heap.push(heur(start % n, (start / n) | 0), start)
   const cell = g.cell
@@ -259,7 +259,8 @@ function circumR(a: Pt, b: Pt, c: Pt): number {
   const ab = Math.hypot(b.x - a.x, b.z - a.z)
   const bc = Math.hypot(c.x - b.x, c.z - b.z)
   const ca = Math.hypot(a.x - c.x, a.z - c.z)
-  const area = Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / 2
+  const area =
+    Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / 2
   return area < 1e-6 ? Infinity : (ab * bc * ca) / (4 * area)
 }
 
@@ -277,8 +278,6 @@ export function relaxCurvature(
     for (let it = 0; it < 30; it++) {
       const n = pts.length
       if (n < 5) break
-      // Keep the circumcircle stencil strictly inside the point list; very
-      // short connectors otherwise index past the array and crash.
       const k = Math.min(k0, Math.floor((n - 1) / 2))
       const next: Pt[] = pts.map((q) => ({ x: q.x, z: q.z }))
       worst = Infinity
@@ -323,8 +322,6 @@ export function eraseLoops(pts: Pt[], tol: number, guardTail = 0): Pt[] {
   return out
 }
 
-/** Low-pass the path (moving average over +-w samples) so grid-corner kinks
- *  become sweeping bends. Ends stay pinned so junctions still meet. */
 export function smoothPath(
   input: Pt[],
   w: number,

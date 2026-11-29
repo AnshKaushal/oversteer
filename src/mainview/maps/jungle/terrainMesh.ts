@@ -95,7 +95,9 @@ export class TerrainChunks {
   private color(i: number, j: number, h: number, out: Float32Array, o: number) {
     const hm = this.hm
     const stride = hm.stride
-    const k = Math.min(stride - 1, Math.max(0, j)) * stride + Math.min(stride - 1, Math.max(0, i))
+    const k =
+      Math.min(stride - 1, Math.max(0, j)) * stride +
+      Math.min(stride - 1, Math.max(0, i))
     const s = this.surf[k]
     const base = PALETTE[s] ?? PALETTE[SURF_GRASS]
     const n = hash2(i, j, 91) * 0.16 - 0.08
@@ -162,7 +164,8 @@ export class TerrainChunks {
       uv[v * 2 + 1] = z / 11
     }
     for (let b = 0; b < side; b++)
-      for (let a = 0; a < side; a++) put(b * side + a, i0 + a * stride, j0 + b * stride, 0)
+      for (let a = 0; a < side; a++)
+        put(b * side + a, i0 + a * stride, j0 + b * stride, 0)
     let v = side * side
     const edges: number[][] = [[], [], [], []]
     for (let a = 0; a < side; a++) {
@@ -275,12 +278,16 @@ export class TerrainChunks {
     }
     if (q.length) {
       q.sort((a, b) => a.d - b.d)
-      const n = Math.min(q.length, this.cfg.buildPerFrame + (q[0].chunk.mesh ? 0 : 3))
+      const n = Math.min(
+        q.length,
+        this.cfg.buildPerFrame + (q[0].chunk.mesh ? 0 : 3),
+      )
       for (let i = 0; i < n; i++) {
         this.realize(q[i].chunk, q[i].lod)
         q[i].chunk.mesh!.visible = true
       }
-      for (let i = n; i < q.length; i++) if (q[i].chunk.mesh) q[i].chunk.mesh!.visible = true
+      for (let i = n; i < q.length; i++)
+        if (q[i].chunk.mesh) q[i].chunk.mesh!.visible = true
     }
   }
 

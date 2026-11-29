@@ -118,7 +118,6 @@ export class ShiftLogic {
 
     if (antiStall) return 1 - i.gear
 
-
     const hold =
       slipping && !i.assistCutting
         ? (p.slipShiftHoldMax ?? 1)

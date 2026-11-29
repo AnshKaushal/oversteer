@@ -9,7 +9,12 @@ import { Driveline } from "../physics/vehicle/components/Driveline"
 import { CreepForces } from "../physics/vehicle/components/CreepForces"
 import type { Gear } from "../physics/vehicle/types"
 import { getCar } from "../data/cars"
-import { applyTuning, gearSpeeds, loadTuning, STOCK_TUNING } from "../data/tuning"
+import {
+  applyTuning,
+  gearSpeeds,
+  loadTuning,
+  STOCK_TUNING,
+} from "../data/tuning"
 import type { CarSpec } from "../data/schema"
 
 const RAD_TO_RPM = 60 / (2 * Math.PI)
@@ -242,11 +247,7 @@ export const dyno = {
   shift(dir: 1 | -1) {
     if (!active || !car || !gb || !eng || state.phase === "pulling") return
     if (gb.gear + dir < 1 || gb.gear + dir > gb.count) return
-    const prev = gb.manualShift(
-      dir,
-      omega * car.physics.wheels.radius,
-      omega,
-    )
+    const prev = gb.manualShift(dir, omega * car.physics.wheels.radius, omega)
     if (prev === null) return
     autoMode = false
     eng.settleAfterShift(gb.coupledRpm(omega))
@@ -407,8 +408,7 @@ export const dyno = {
       shiftLogic!.cancelIfRelaxed(throttle, brakeIn)
       const ratio = g.ratio(g.gear)
       const coupled = Math.abs(omega * ratio * RAD_TO_RPM)
-      const canSlip =
-        Math.abs(ratio) >= SLIP_MIN_RATIO_FRACTION * g.ratio(1)
+      const canSlip = Math.abs(ratio) >= SLIP_MIN_RATIO_FRACTION * g.ratio(1)
       eng.stepRpm({
         dt: STEP,
         simTime: simT,
@@ -516,7 +516,9 @@ export const dyno = {
       const rollingResist = p.wheels.rollingResist ?? 0.015
       const rollingV0 = p.wheels.tire.rollingV0 ?? 5
       const rollingTorque =
-        rollingResist * p.wheels.radius * Math.tanh(v / Math.max(0.1, rollingV0))
+        rollingResist *
+        p.wheels.radius *
+        Math.tanh(v / Math.max(0.1, rollingV0))
       const load = 12 + omega * 0.04 + brakeTq + aeroTorque + rollingTorque
       const I = inertia + p.engine.engineInertia * ratio * ratio
       omega = Math.max(0, omega + ((wheelTq + creepTorque - load) / I) * STEP)

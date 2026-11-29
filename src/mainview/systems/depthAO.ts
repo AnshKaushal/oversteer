@@ -71,9 +71,6 @@ void main() {
 }
 `
 
-// Temporal accumulation of the noisy AO: reprojects last frame's AO (with depth
-// rejection) so the result is stable under camera motion and sub-pixel jitter.
-// .r = AO, .g = view distance (for next frame's rejection test).
 const TEMPORAL_FRAG = `
 precision highp float;
 precision highp int;
@@ -126,9 +123,6 @@ void main() {
 }
 `
 
-// Neutral AO (1.0 = no occlusion). Written every frame *before* sampling any
-// depth so a missing, stale or wrong-sized depth texture can only ever leave
-// the scene unoccluded — never black.
 const CLEAR_FRAG = `
 precision highp float;
 out vec4 outColor;
@@ -214,7 +208,6 @@ export class DepthAOPass extends Pass {
     this.clearQuad = new FullScreenQuad(this.clearMat)
   }
 
-  /** With the temporal upscaler: accumulate AO over frames (needs its jitter + unjittered view-projection). */
   animate = false
   private frame = 0
 
@@ -241,7 +234,6 @@ export class DepthAOPass extends Pass {
     return this.outs ? this.outs[this.latest].texture : null
   }
 
-  /** (e10, e14) etc. packed as the AO shader expects; shared with the final pass. */
   get projVec(): THREE.Vector4 {
     return this.mat.uniforms.proj.value
   }
@@ -286,7 +278,6 @@ export class DepthAOPass extends Pass {
     const outs = this.outs!
     const rdIdx = this.latest
     const wrIdx = 1 - rdIdx
-    // Neutralise the target before doing anything that can bail out.
     renderer.setRenderTarget(outs[wrIdx])
     this.clearQuad.render(renderer)
     this.latest = wrIdx

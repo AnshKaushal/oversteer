@@ -2,7 +2,6 @@ import * as THREE from "three"
 import { Pass, FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js"
 import { RCAS_SHARPNESS } from "./upscalePass"
 
-
 const VERT = `
 precision highp float;
 in vec3 position;
@@ -12,10 +11,10 @@ void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }
 const RESOLVE_FRAG = `
 precision highp float;
 precision highp int;
-uniform highp sampler2D tCur, tDepth, tHist, tVel;
+uniform highp sampler2D tCur, tDepth, tHist, tVel, tPrevDepth;
 uniform vec2 srcSize, outSize, jitter;
 uniform mat4 invVPu, prevVPu;
-uniform float histOn, motionK, velOn;
+uniform float histOn, motionK, velOn, camNear, camFar;
 out vec4 outColor;
 
 vec4 cur(ivec2 p) {
@@ -45,6 +44,35 @@ vec4 histCR(vec2 uv) {
   return max(r / ws, 0.0);
 }
 
+vec3 toYC(vec3 c) {
+  return vec3(0.25 * c.r + 0.5 * c.g + 0.25 * c.b, 0.5 * c.r - 0.5 * c.b, -0.25 * c.r + 0.5 * c.g - 0.25 * c.b);
+}
+vec3 fromYC(vec3 y) {
+  return vec3(y.x + y.y - y.z, y.x + y.z, y.x - y.y - y.z);
+}
+// Pull p toward the box centre until it touches the box (keeps hue, unlike a per-channel clamp).
+vec3 clipToBox(vec3 p, vec3 lo, vec3 hi) {
+  vec3 ctr = 0.5 * (lo + hi), ext = 0.5 * (hi - lo) + 1e-4;
+  vec3 v = p - ctr;
+  vec3 a = abs(v / ext);
+  float m = max(a.x, max(a.y, a.z));
+  return m > 1.0 ? ctr + v / m : p;
+}
+
+float linZ(float ndcZ) {
+  return 2.0 * camNear * camFar / (camFar + camNear - ndcZ * (camFar - camNear));
+}
+float prevDep(ivec2 p) {
+  return texelFetch(tPrevDepth, clamp(p, ivec2(0), ivec2(srcSize) - 1), 0).x;
+}
+
+// Polynomial Lanczos-2 (FSR 1 approximation): no trig, exact zero at |x| >= 2.
+float lanczos2(float x) {
+  float x2 = min(x * x, 4.0);
+  float a = 0.4 * x2 - 1.0, b = 0.25 * x2 - 1.0;
+  return (1.5625 * a * a - 0.5625) * b * b;
+}
+
 void main() {
   // This output pixel's centre, in unjittered internal-pixel units. Internal
   // texel i holds the scene at (i + 0.5 + jitter).
@@ -54,20 +82,29 @@ void main() {
   float accA = 0.0;
   vec3 acc = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0);
   vec3 mn = vec3(1e9), mx = vec3(-1e9);
+  vec3 m1y = vec3(0.0), m2y = vec3(0.0), mny = vec3(1e9), mxy = vec3(-1e9);
   float wsum = 0.0, nearest = 2.0;
   float velZ = 2.0;
   vec2 vel = vec2(0.0);
   ivec2 nearestP = c0;
+  // Separable Lanczos weights, computed once per axis (3 taps each).
+  vec2 f0 = (vec2(c0) + 0.5 + jitter) - q;
+  float wX[3], wY[3];
+  for (int i = 0; i < 3; i++) {
+    wX[i] = lanczos2(f0.x + float(i - 1));
+    wY[i] = lanczos2(f0.y + float(i - 1));
+  }
   for (int y = -1; y <= 1; y++) {
     for (int x = -1; x <= 1; x++) {
       ivec2 p = c0 + ivec2(x, y);
       vec4 c4 = cur(p);
       vec3 c = c4.rgb;
-      vec2 d = (vec2(p) + 0.5 + jitter) - q;
-      // Gaussian reconstruction, radius tied to the upscale ratio.
-      float w = exp(-4.2 * dot(d, d));
+      // Lanczos-2 reconstruction (separable) over the jittered sample positions.
+      float w = wX[x + 1] * wY[y + 1];
       acc += c * w; accA += c4.a * w; wsum += w;
-      m1 += c; m2 += c * c;
+      vec3 cy = toYC(c);
+      m1y += cy; m2y += cy * cy;
+      mny = min(mny, cy); mxy = max(mxy, cy);
       mn = min(mn, c); mx = max(mx, c);
       float dz = dep(p);
       if (dz < nearest) { nearest = dz; nearestP = p; }
@@ -79,10 +116,12 @@ void main() {
       }
     }
   }
-  vec3 curC = acc / max(wsum, 1e-5);
+  // Lanczos has negative lobes: clamp to the local range to avoid ringing.
+  vec3 curC = clamp(acc / max(wsum, 1e-5), mn, mx);
   float curA = accA / max(wsum, 1e-5);
-  vec3 mean = m1 / 9.0;
-  vec3 sd = sqrt(max(m2 / 9.0 - mean * mean, 0.0));
+  vec3 mean = m1y / 9.0;
+  vec3 sd = sqrt(max(m2y / 9.0 - mean * mean, 0.0));
+  vec3 curY = toYC(curC);
 
   float a = 1.0;
   vec3 res = curC;
@@ -101,16 +140,39 @@ void main() {
     if (velZ < 1.5) puv = gl_FragCoord.xy / outSize - vel;
     if (all(greaterThan(puv, vec2(0.0))) && all(lessThan(puv, vec2(1.0))) && pc.w > 0.0) {
       vec4 h4 = histCR(puv);
+      // Depth clip: the surface now here must have existed at puv last frame.
+      // Static surfaces only (dynamic ones use their own velocity).
+      float disocc = 0.0;
+      if (velZ > 1.5) {
+        float expected = linZ(pc.z / pc.w);
+        ivec2 pp = ivec2(puv * srcSize);
+        float best = 1e9;
+        for (int i = 0; i < 5; i++) {
+          ivec2 o = i == 0 ? ivec2(0) : i == 1 ? ivec2(-1, 0) : i == 2 ? ivec2(1, 0) : i == 3 ? ivec2(0, -1) : ivec2(0, 1);
+          best = min(best, abs(linZ(prevDep(pp + o) * 2.0 - 1.0) - expected) / expected);
+        }
+        disocc = smoothstep(0.05, 0.2, best);
+      }
       vec3 h = h4.rgb;
       // Clamp to the local colour range (variance box inside min/max).
-      vec3 lo = mean - 2.0 * sd, hi = mean + 2.0 * sd;
-      lo = min(lo, curC); hi = max(hi, curC);
-      lo = max(lo, mn - 0.04); hi = min(hi, mx + 0.04);
-      vec3 hc = clamp(h, min(lo, hi), max(lo, hi));
-      float clipped = clamp(length(h - hc) * 4.0, 0.0, 1.0);
+      vec3 hy = toYC(h);
+      // YCoCg variance box (inside min/max), then clip toward its centre.
+      // Thin bright/dark lines (wires, poles) are under-sampled: widen the box so
+      // accumulated detail is not clipped away every frame.
+      float thin = clamp((mxy.x - mny.x) / (mean.x + 0.05) - 0.6, 0.0, 1.0);
+      float gam = 1.75 + 1.25 * thin;
+      vec3 lo = mean - gam * sd, hi = mean + gam * sd;
+      lo = min(lo, curY); hi = max(hi, curY);
+      lo = max(lo, mny - 0.03 - 0.05 * thin); hi = min(hi, mxy + 0.03 + 0.05 * thin);
+      vec3 hcy = clipToBox(hy, min(lo, hi), max(lo, hi));
+      vec3 hc = max(fromYC(hcy), 0.0);
+      float clipped = clamp(length(hy - hcy) * 4.0, 0.0, 1.0);
       float motion = length((puv - gl_FragCoord.xy / outSize) * outSize);
       // Less history when it was clamped hard or the pixel moved a lot.
-      a = clamp(0.1 + clipped * 0.35 + motion * motionK, 0.1, 1.0);
+      // Shading change (lights, rain streaks): history luma far from current luma.
+      float shade = clamp(abs(hy.x - curY.x) / (hy.x + 0.1) - 0.6, 0.0, 1.0) * (1.0 - thin);
+      a = clamp(0.08 + clipped * 0.35 + shade * 0.25 + motion * motionK, 0.08, 1.0);
+      a = max(a, disocc);
       res = mix(hc, curC, a);
       resA = mix(h4.a, curA, a);
     }
@@ -180,8 +242,7 @@ void main() {
 }
 `
 
-const PHASES = 16
-const JITTER_SCALE = 0.6
+const JITTER_SCALE = 1.0
 
 export class TemporalUpscalePass extends Pass {
   private readonly resMat: THREE.RawShaderMaterial
@@ -191,6 +252,7 @@ export class TemporalUpscalePass extends Pass {
   private hist: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] | null = null
   private cur = 0
   private frame = 0
+  private phases = 16
   private hasHist = false
   private readonly unjVP = new THREE.Matrix4()
   private readonly prevVP = new THREE.Matrix4()
@@ -198,13 +260,32 @@ export class TemporalUpscalePass extends Pass {
   private srcW = 1
   private srcH = 1
   readonly jitter = new THREE.Vector2()
-  /** Current frame's unjittered view-projection (valid after beginFrame). */
   get unjitteredVP(): THREE.Matrix4 {
     return this.unjVP
   }
 
+  private readonly prevDepthRT = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.FloatType,
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    depthBuffer: false,
+  })
+  private readonly copyMat = new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    uniforms: { tDepth: { value: null } },
+    vertexShader: VERT,
+    fragmentShader: `precision highp float;
+precision highp int;
+uniform highp sampler2D tDepth;
+out vec4 outColor;
+void main() { outColor = vec4(texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).x); }`,
+    depthTest: false,
+    depthWrite: false,
+  })
+  private readonly copyQuad = new FullScreenQuad(this.copyMat)
+
   private readonly velTarget = new THREE.WebGLRenderTarget(1, 1, {
-    type: THREE.FloatType, // depth is compared at ~1e-4; half floats are too coarse near 1.0
+    type: THREE.FloatType,
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
   })
@@ -222,7 +303,10 @@ export class TemporalUpscalePass extends Pass {
   private velMeshes: THREE.Mesh[] = []
   private velKey = ""
   private velAge = 0
-  private readonly prevModels = new Map<THREE.Object3D, { m: THREE.Matrix4; f: number }>()
+  private readonly prevModels = new Map<
+    THREE.Object3D,
+    { m: THREE.Matrix4; f: number }
+  >()
   private readonly clr = new THREE.Color()
   private readonly savedMask = new THREE.Layers()
 
@@ -254,6 +338,9 @@ export class TemporalUpscalePass extends Pass {
       motionK: { value: 0.035 },
       tVel: { value: null },
       velOn: { value: 0 },
+      tPrevDepth: { value: null },
+      camNear: { value: 0.1 },
+      camFar: { value: 1000 },
     })
     this.rcasMat = mk(RCAS_FRAG, {
       tDiffuse: { value: null },
@@ -267,11 +354,22 @@ export class TemporalUpscalePass extends Pass {
   setSizes(srcW: number, srcH: number, outW: number, outH: number) {
     this.srcW = srcW
     this.srcH = srcH
+    const n = Math.max(1, outW / srcW)
+    this.phases = Math.min(64, Math.max(16, Math.ceil(8 * n * n)))
+    this.rcasMat.uniforms.rcasCon.value = Math.min(
+      1.0,
+      Math.max(0.7, 0.76 + (n - 1.176) * 0.5),
+    )
     this.resMat.uniforms.srcSize.value.set(srcW, srcH)
     this.resMat.uniforms.outSize.value.set(outW, outH)
     this.rcasMat.uniforms.outSize.value.set(outW, outH)
     this.velTarget.setSize(srcW, srcH)
-    if (!this.hist || this.hist[0].width !== outW || this.hist[0].height !== outH) {
+    this.prevDepthRT.setSize(srcW, srcH)
+    if (
+      !this.hist ||
+      this.hist[0].width !== outW ||
+      this.hist[0].height !== outH
+    ) {
       this.hist?.forEach((t) => t.dispose())
       const mk = () =>
         new THREE.WebGLRenderTarget(outW, outH, {
@@ -285,7 +383,6 @@ export class TemporalUpscalePass extends Pass {
 
   setSize() {}
 
-  /** Moving objects (cars) whose own motion should drive history reprojection. */
   setVelocityRoots(roots: readonly THREE.Object3D[]) {
     this.velRoots = roots.slice()
   }
@@ -300,7 +397,11 @@ export class TemporalUpscalePass extends Pass {
     for (const r of this.velRoots)
       r.traverse((o) => {
         const m = o as THREE.Mesh
-        if (m.isMesh && !(m as any).isSkinnedMesh && !(m as any).isInstancedMesh) {
+        if (
+          m.isMesh &&
+          !(m as any).isSkinnedMesh &&
+          !(m as any).isInstancedMesh
+        ) {
           m.layers.enable(VEL_LAYER)
           this.velMeshes.push(m)
         }
@@ -372,7 +473,7 @@ export class TemporalUpscalePass extends Pass {
   }
 
   beginFrame(): () => void {
-    const i = this.frame % PHASES
+    const i = this.frame % this.phases
     this.jitter.set(
       (halton(i + 1, 2) - 0.5) * JITTER_SCALE,
       (halton(i + 1, 3) - 0.5) * JITTER_SCALE,
@@ -405,6 +506,9 @@ export class TemporalUpscalePass extends Pass {
     u.tDepth.value = this.getDepth()
     if (!u.tDepth.value) return
     u.tHist.value = rd.texture
+    u.tPrevDepth.value = this.prevDepthRT.texture
+    u.camNear.value = this.camera.near
+    u.camFar.value = this.camera.far
     u.invVPu.value.copy(this.unjVP).invert()
     u.prevVPu.value.copy(this.prevVP)
     u.histOn.value = this.hasHist ? 1 : 0
@@ -415,6 +519,10 @@ export class TemporalUpscalePass extends Pass {
     this.rcasMat.uniforms.tDiffuse.value = wr.texture
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer)
     this.rcasQuad.render(renderer)
+    this.copyMat.uniforms.tDepth.value = u.tDepth.value
+    renderer.setRenderTarget(this.prevDepthRT)
+    this.copyQuad.render(renderer)
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer)
     this.storePrevModels()
     this.cur = 1 - this.cur
     this.prevVP.copy(this.unjVP)
@@ -425,6 +533,9 @@ export class TemporalUpscalePass extends Pass {
   dispose() {
     this.hist?.forEach((t) => t.dispose())
     this.velTarget.dispose()
+    this.prevDepthRT.dispose()
+    this.copyMat.dispose()
+    this.copyQuad.dispose()
     this.velMat.dispose()
     this.resMat.dispose()
     this.rcasMat.dispose()

@@ -18,9 +18,6 @@ export const AA_MODES: { id: AAMode; label: string }[] = [
   { id: "msaa", label: "MSAA" },
 ]
 
-// Rendering below native resolution makes the GPU pick blurrier texture mips.
-// A small negative LOD bias on diffuse maps gives that detail back for free
-// (standard practice with temporal upscalers).
 const MIP_BIAS = -0.4
 THREE.ShaderChunk.map_fragment = THREE.ShaderChunk.map_fragment.replace(
   "texture2D( map, vMapUv )",
@@ -31,14 +28,6 @@ const BLOOM_THRESHOLD = 1.1
 const BLOOM_RADIUS = 0.5
 const BLOOM_CAP = 2.2
 
-// Pre-filter that only lets lamps bloom. Sunlit diffuse surfaces (white and
-// yellow road lines) reach ~2 in HDR, so a plain brightness threshold makes
-// them glow. Instead a pixel's bloom source is the larger of:
-//  - how far a neutral/white pixel exceeds NEUTRAL_LIFT (headlamps, sun disc,
-//    far brighter than any lit surface), and
-//  - its red excess (tail lamps, which are saturated and so too dim by
-//    brightness alone).
-// Output is capped so very bright lamps cannot blow the glow out.
 const BLOOM_NEUTRAL_LIFT = 1.7
 const BLOOM_PREFILTER = `
 uniform sampler2D tDiffuse;
@@ -111,8 +100,6 @@ export class AntiAlias {
     this.bloomPass = null
     this.aoPass?.dispose()
     this.aoPass = null
-    // The old target's depth texture is gone with the composer; never let a
-    // pass sample a disposed depth texture on the first frame after a rebuild.
     this.sceneDepth = null
     this.bloomOn = bloom
     this.aoOn = ao
@@ -262,14 +249,16 @@ export class AntiAlias {
       this.tPass?.setSizes(iw, ih, this.v.x, this.v.y)
     }
     if (this.finalPass) {
-      const ratio = this.upPass || this.tPass
-        ? 1
-        : this.renderer.domElement.clientWidth / this.v.x
-      this.finalPass.sharpness = this.upPass || this.tPass
-        ? 0
-        : ratio > 1.02
-          ? Math.min(1, 0.25 + (ratio - 1) * 1.5)
-          : 0.15
+      const ratio =
+        this.upPass || this.tPass
+          ? 1
+          : this.renderer.domElement.clientWidth / this.v.x
+      this.finalPass.sharpness =
+        this.upPass || this.tPass
+          ? 0
+          : ratio > 1.02
+            ? Math.min(1, 0.25 + (ratio - 1) * 1.5)
+            : 0.15
     }
     let restore: (() => void) | undefined
     if (this.tPass) {
@@ -290,7 +279,8 @@ export class AntiAlias {
 
   compileAsync(o: THREE.Object3D, target: THREE.Object3D): Promise<unknown> {
     const rt = this.composer?.readBuffer
-    if (!rt) return this.renderer.compileAsync(o, this.camera, target as THREE.Scene)
+    if (!rt)
+      return this.renderer.compileAsync(o, this.camera, target as THREE.Scene)
     const prev = this.renderer.getRenderTarget()
     this.renderer.setRenderTarget(rt)
     try {

@@ -20,8 +20,7 @@ export const getBoardElement = (id: SurfaceId) => entries.get(id)?.el ?? null
 export function setPillElement(id: SurfaceId, e: HTMLElement | null) {
   entry(id).pill = e
 }
-export const getPillElement = (id: SurfaceId) =>
-  entries.get(id)?.pill ?? null
+export const getPillElement = (id: SurfaceId) => entries.get(id)?.pill ?? null
 
 export interface PillPos {
   id: SurfaceId
@@ -166,11 +165,13 @@ export function resolvePills(width: number, height: number) {
         if (ox <= 0 || oy <= 0) continue
         moved = true
         if (oy <= ox * 1.5) {
-          const s = (dy === 0 ? (i % 2 ? 1 : -1) : Math.sign(dy)) * (oy / 2 + 0.5)
+          const s =
+            (dy === 0 ? (i % 2 ? 1 : -1) : Math.sign(dy)) * (oy / 2 + 0.5)
           a.p.y -= s
           b.p.y += s
         } else {
-          const s = (dx === 0 ? (i % 2 ? 1 : -1) : Math.sign(dx)) * (ox / 2 + 0.5)
+          const s =
+            (dx === 0 ? (i % 2 ? 1 : -1) : Math.sign(dx)) * (ox / 2 + 0.5)
           a.p.x -= s
           b.p.x += s
         }
@@ -210,7 +211,8 @@ export function pointerOverOpenBoard(): boolean {
   trackPointer()
   if (down) return lastOver
   const el = entries.get("paint")?.el
-  if (!el || el.style.visibility === "hidden" || mx < 0) return (lastOver = false)
+  if (!el || el.style.visibility === "hidden" || mx < 0)
+    return (lastOver = false)
   return (lastOver = document
     .elementsFromPoint(mx, my)
     .some((n) => el.contains(n)))

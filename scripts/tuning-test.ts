@@ -54,7 +54,10 @@ const t2 = applyTuning(car, {
 })
 const c0 = car.physics
 ok(t2.physics.engine.maxTorqueNm > c0.engine.maxTorqueNm, "power applied")
-ok(t2.physics.wheels.brakeForce.front > c0.wheels.brakeForce.front, "brakes applied")
+ok(
+  t2.physics.wheels.brakeForce.front > c0.wheels.brakeForce.front,
+  "brakes applied",
+)
 ok(
   t2.physics.differential.lsdAccelLock >= c0.differential.lsdAccelLock,
   "diff lock applied",

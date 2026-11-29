@@ -12,8 +12,7 @@ const BLUE = "#5fb4ff"
 const AMBER = "#ffb020"
 const OFF = "#3a4350"
 
-const SANS =
-  '"Barlow Condensed", "Arial Narrow", sans-serif'
+const SANS = '"Barlow Condensed", "Arial Narrow", sans-serif'
 
 function angleFor(frac: number) {
   return -120 + Math.max(0, Math.min(1, frac)) * 240
@@ -245,7 +244,6 @@ function Dial({
 
   return (
     <svg viewBox="0 0 200 200" className="h-auto w-full">
-
       <circle
         ref={refs.rimRef}
         cx={CX}

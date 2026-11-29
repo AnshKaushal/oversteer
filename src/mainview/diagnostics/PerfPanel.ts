@@ -85,10 +85,23 @@ export function createPerfPanel(): PerfPanel {
   const q = (key: string) => el.querySelector<HTMLElement>(`[data-k="${key}"]`)!
   const canvas = el.querySelector("canvas")!
   const els = {
-    flags: q("flags"), fps: q("fps"), ms: q("ms"), low: q("low"), calls: q("calls"),
-    tris: q("tris"), objs: q("objs"), meshes: q("meshes"), sh: q("sh"), lights: q("lights"),
-    lbar: q("lbar"), sbar: q("sbar"), logic: q("logic"), submit: q("submit"),
-    gpurow: q("gpurow"), gpu: q("gpu"), heavy: q("heavy"),
+    flags: q("flags"),
+    fps: q("fps"),
+    ms: q("ms"),
+    low: q("low"),
+    calls: q("calls"),
+    tris: q("tris"),
+    objs: q("objs"),
+    meshes: q("meshes"),
+    sh: q("sh"),
+    lights: q("lights"),
+    lbar: q("lbar"),
+    sbar: q("sbar"),
+    logic: q("logic"),
+    submit: q("submit"),
+    gpurow: q("gpurow"),
+    gpu: q("gpu"),
+    heavy: q("heavy"),
   }
   return {
     el,
@@ -101,7 +114,8 @@ export function createPerfPanel(): PerfPanel {
       els.flags.textContent = d.flags
       els.flags.style.display = d.flags ? "block" : "none"
       els.fps.textContent = d.fps.toFixed(0)
-      els.fps.style.color = d.fps >= 55 ? "#3ddc84" : d.fps >= 30 ? "#e5a50a" : "#ff5a5a"
+      els.fps.style.color =
+        d.fps >= 55 ? "#3ddc84" : d.fps >= 30 ? "#e5a50a" : "#ff5a5a"
       els.ms.textContent = `${d.frameMs.toFixed(1)} ms`
       els.low.textContent = `1% low ${d.low1.toFixed(0)}`
       els.calls.textContent = String(d.calls)
@@ -117,7 +131,10 @@ export function createPerfPanel(): PerfPanel {
       els.gpurow.style.display = d.gpuMs === null ? "none" : "flex"
       if (d.gpuMs !== null) els.gpu.textContent = `${d.gpuMs.toFixed(1)} ms`
       els.heavy.innerHTML = d.heaviest
-        .map((h) => `<div class="hr"><span>${h.label.replace(/</g, "&lt;")}</span><b>${k(h.tris)}</b></div>`)
+        .map(
+          (h) =>
+            `<div class="hr"><span>${h.label.replace(/</g, "&lt;")}</span><b>${k(h.tris)}</b></div>`,
+        )
         .join("")
     },
   }

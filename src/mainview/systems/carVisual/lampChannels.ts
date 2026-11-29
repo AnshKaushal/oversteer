@@ -7,7 +7,7 @@ export interface LampChannels {
 
 const REVERSE_U = 0.135
 
-const FRAGMENT =  `
+const FRAGMENT = `
 #ifdef USE_EMISSIVEMAP
 	vec3 lampTexel = texture2D( emissiveMap, vEmissiveMapUv ).rgb;
 	float lampLow = min( lampTexel.r, min( lampTexel.g, lampTexel.b ) );

@@ -19,7 +19,6 @@ if (!process.env.FORCE) {
   process.exit(1)
 }
 
-
 function decodePng(png: Buffer) {
   let p = 8
   let w = 0
@@ -108,7 +107,6 @@ function encodePng(w: number, h: number, ch: number, px: Buffer): Buffer {
   ])
 }
 
-
 type Kind = "yellow" | "white" | "red" | "dark"
 function kindOf(r: number, g: number, b: number): Kind {
   const mx = Math.max(r, g, b)
@@ -121,7 +119,6 @@ function kindOf(r: number, g: number, b: number): Kind {
 }
 const isOrange = (r: number, g: number, b: number) =>
   Math.max(r, g, b) - Math.min(r, g, b) > 25 && r >= g && g >= b * 1.2
-
 
 const src = await new NodeIO().read(SRC)
 const meshNodes = src
@@ -242,7 +239,6 @@ for (const g of all)
     g.pos[i + 1] = (g.pos[i + 1] - lo[1]) * k
     g.pos[i + 2] = g.pos[i + 2] * k
   }
-
 
 const BARY = (() => {
   const out: number[][] = []
@@ -398,7 +394,6 @@ if (process.env.ANALYZE) {
   process.exit(0)
 }
 
-
 const luma = (r: number, g: number, b: number) =>
   0.299 * r + 0.587 * g + 0.114 * b
 const ys: number[] = []
@@ -415,7 +410,6 @@ for (let i = 0; i < neutral.length; i += tex.ch) {
   neutral[i] = neutral[i + 1] = neutral[i + 2] = v
 }
 const neutralPng = encodePng(tex.w, tex.h, tex.ch, neutral)
-
 
 const doc = new Document()
 const buffer = doc.createBuffer()

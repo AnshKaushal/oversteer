@@ -1,10 +1,7 @@
 import type * as THREE from "three"
 import type * as RAPIER from "@dimforge/rapier3d-compat"
 import type { SurfaceId } from "../data/surfaces"
-import type {
-  TimeOfDayMode,
-  TimeOfDayPreset,
-} from "../constants/timeOfDay"
+import type { TimeOfDayMode, TimeOfDayPreset } from "../constants/timeOfDay"
 import type { ClearZone } from "../systems/Airport"
 import type { AIProfile, RaceDriver } from "../systems/AIDriver"
 

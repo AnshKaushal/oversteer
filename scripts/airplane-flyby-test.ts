@@ -377,7 +377,13 @@ for (const spec of AIRCRAFT) {
   const { props, span } = prepareAircraft(model, spec)
   check(
     props.length ===
-      (spec.prop === "separate" ? 2 : spec.prop === "merged" ? 1 : spec.prop === "fan" ? 2 : 0),
+      (spec.prop === "separate"
+        ? 2
+        : spec.prop === "merged"
+          ? 1
+          : spec.prop === "fan"
+            ? 2
+            : 0),
     `${spec.file} propeller parts found`,
     `found ${props.length}`,
   )

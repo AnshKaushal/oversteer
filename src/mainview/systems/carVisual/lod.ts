@@ -218,6 +218,7 @@ export function isInside(
   o: THREE.Object3D,
   root: THREE.Object3D,
 ): boolean {
-  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === root) return true
+  for (let p: THREE.Object3D | null = o; p; p = p.parent)
+    if (p === root) return true
   return false
 }

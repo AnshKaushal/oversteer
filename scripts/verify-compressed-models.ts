@@ -9,20 +9,26 @@ const load = async (p: string) => {
   return l.parseAsync(await Bun.file(p).arrayBuffer(), "")
 }
 let bad = 0
-for (const f of readdirSync("src/mainview/models").filter((n) => n.endsWith(".glb"))) {
+for (const f of readdirSync("src/mainview/models").filter((n) =>
+  n.endsWith(".glb"),
+)) {
   const [a, b] = await Promise.all([
     load(`src/mainview/models/${f}`),
     load(`src/mainview/public/models/${f}`),
   ])
   const names = (g: any) => {
     const n: string[] = []
-    g.scene.traverse((o: any) => n.push(o.name + ":" + (o.isMesh ? o.material.name : "")))
+    g.scene.traverse((o: any) =>
+      n.push(o.name + ":" + (o.isMesh ? o.material.name : "")),
+    )
     return n.join("|")
   }
   const box = (g: any) => new THREE.Box3().setFromObject(g.scene)
-  const ba = box(a), bb = box(b)
+  const ba = box(a),
+    bb = box(b)
   const size = ba.getSize(new THREE.Vector3()).length()
-  const err = Math.max(ba.min.distanceTo(bb.min), ba.max.distanceTo(bb.max)) / size
+  const err =
+    Math.max(ba.min.distanceTo(bb.min), ba.max.distanceTo(bb.max)) / size
   const ok = names(a) === names(b) && err < 0.002
   if (!ok) bad++
   console.log(`${ok ? "ok " : "BAD"} ${f} boundsErr=${(err * 100).toFixed(4)}%`)

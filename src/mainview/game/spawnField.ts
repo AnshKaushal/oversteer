@@ -194,94 +194,98 @@ export async function spawnField(env: SpawnEnv) {
     { s: 0, half: -1 },
   ]
   const spawnTraffic = async () => {
-  const target = trafficTarget()
-  for (let i = trafficCars.length; i < target; i++) {
-    if (env.deferTraffic) await new Promise((r) => setTimeout(r, 40))
-    if (env.isDisposed?.()) return
-    const def = TRAFFIC_CARS[(Math.random() * TRAFFIC_CARS.length) | 0]
-    const tdir: 1 | -1 = Math.random() < 0.55 ? 1 : -1
-    const thalf: 1 | -1 = tdir === 1 ? 1 : -1
-    let ts0 = 0
-    for (let attempt = 0; attempt < 8; attempt++) {
-      const cand = (Math.random() < 0.5 ? -1 : 1) * (250 + Math.random() * 600)
-      ts0 = cand
-      const clash = placed.some(
-        (q) => q.half === thalf && Math.abs(q.s - cand) < 18,
-      )
-      if (!clash) break
-    }
-    placed.push({ s: ts0, half: thalf })
-    const tprof = makeTrafficProfile(Math.random, tdir)
-    const tyaw = lin.dirYaw(ts0) + (tdir === 1 ? 0 : Math.PI)
-    const tnx = Math.cos(lin.yaw(ts0))
-    const tnz = Math.sin(lin.yaw(ts0))
-    const tb = createChassisBody(
-      world,
-      lin.centerX(ts0) + tnx * tprof.laneBias,
-      0.72,
-      -ts0 + tnz * tprof.laneBias,
-      def.physics,
-    )
-    const tq = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, tyaw, 0))
-    tb.setRotation({ x: tq.x, y: tq.y, z: tq.z, w: tq.w }, true)
-    const tv0 = ((tprof.cruiseKmh ?? 100) / 3.6) * (0.9 + Math.random() * 0.15)
-    const tslope = (lin.centerX(ts0 + 4) - lin.centerX(ts0 - 4)) / 8
-    const tinv = 1 / Math.hypot(tslope, 1)
-    tb.setLinvel(
-      { x: tslope * tinv * tv0 * tdir, y: 0, z: -tinv * tv0 * tdir },
-      true,
-    )
-    const tc = new Vehicle(world, tb, R, def.physics, def.wheels, def.dash)
-    tc.tractionControlOn = true
-    tc.stabilityControlOn = true
-    tc.abs.enabled = true
-    const tcolor = rivalColor((Math.random() * 64) | 0)
-    const tvis = new CarVisual()
-    tvis.castShadow = true
-    try {
-      await tvis.load(baseUrl, tcolor, {
-        modelFile: def.modelFile,
-        targetLength: def.physics.dimensions.length,
-        pivots: def.pivots,
-        wheelSpots: def.wheels,
-        wheelRadius: def.physics.wheels.radius,
-        paintMatch: def.paintMatch,
-        tailLampMeshes: def.tailLampMeshes,
-        paintTexture: def.paintTexture,
-      })
-    } catch (e) {
-      console.warn("traffic model failed", e)
-    }
-    tvis.setHeadlights(conditions.lowLight)
-    if (conditions.stormHazards) tvis.setIndicator("hazard")
-    if (env.precompile) {
-      try {
-        await env.precompile(tvis.group)
-      } catch (e) {
-        console.warn("traffic precompile failed", e)
-      }
+    const target = trafficTarget()
+    for (let i = trafficCars.length; i < target; i++) {
+      if (env.deferTraffic) await new Promise((r) => setTimeout(r, 40))
       if (env.isDisposed?.()) return
+      const def = TRAFFIC_CARS[(Math.random() * TRAFFIC_CARS.length) | 0]
+      const tdir: 1 | -1 = Math.random() < 0.55 ? 1 : -1
+      const thalf: 1 | -1 = tdir === 1 ? 1 : -1
+      let ts0 = 0
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const cand =
+          (Math.random() < 0.5 ? -1 : 1) * (250 + Math.random() * 600)
+        ts0 = cand
+        const clash = placed.some(
+          (q) => q.half === thalf && Math.abs(q.s - cand) < 18,
+        )
+        if (!clash) break
+      }
+      placed.push({ s: ts0, half: thalf })
+      const tprof = makeTrafficProfile(Math.random, tdir)
+      const tyaw = lin.dirYaw(ts0) + (tdir === 1 ? 0 : Math.PI)
+      const tnx = Math.cos(lin.yaw(ts0))
+      const tnz = Math.sin(lin.yaw(ts0))
+      const tb = createChassisBody(
+        world,
+        lin.centerX(ts0) + tnx * tprof.laneBias,
+        0.72,
+        -ts0 + tnz * tprof.laneBias,
+        def.physics,
+      )
+      const tq = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(0, tyaw, 0),
+      )
+      tb.setRotation({ x: tq.x, y: tq.y, z: tq.z, w: tq.w }, true)
+      const tv0 =
+        ((tprof.cruiseKmh ?? 100) / 3.6) * (0.9 + Math.random() * 0.15)
+      const tslope = (lin.centerX(ts0 + 4) - lin.centerX(ts0 - 4)) / 8
+      const tinv = 1 / Math.hypot(tslope, 1)
+      tb.setLinvel(
+        { x: tslope * tinv * tv0 * tdir, y: 0, z: -tinv * tv0 * tdir },
+        true,
+      )
+      const tc = new Vehicle(world, tb, R, def.physics, def.wheels, def.dash)
+      tc.tractionControlOn = true
+      tc.stabilityControlOn = true
+      tc.abs.enabled = true
+      const tcolor = rivalColor((Math.random() * 64) | 0)
+      const tvis = new CarVisual()
+      tvis.castShadow = true
+      try {
+        await tvis.load(baseUrl, tcolor, {
+          modelFile: def.modelFile,
+          targetLength: def.physics.dimensions.length,
+          pivots: def.pivots,
+          wheelSpots: def.wheels,
+          wheelRadius: def.physics.wheels.radius,
+          paintMatch: def.paintMatch,
+          tailLampMeshes: def.tailLampMeshes,
+          paintTexture: def.paintTexture,
+        })
+      } catch (e) {
+        console.warn("traffic model failed", e)
+      }
+      tvis.setHeadlights(conditions.lowLight)
+      if (conditions.stormHazards) tvis.setIndicator("hazard")
+      if (env.precompile) {
+        try {
+          await env.precompile(tvis.group)
+        } catch (e) {
+          console.warn("traffic precompile failed", e)
+        }
+        if (env.isDisposed?.()) return
+      }
+      scene.add(tvis.group)
+      const spawned: Rival = {
+        car: tc,
+        visual: tvis,
+        ai: new AIDriver(tprof, lin),
+        name: def.shortName,
+        color: colorHex(tcolor),
+        progress: ts0,
+        finished: false,
+        finishTime: null,
+        stuckT: 0,
+        cached: holdInput(),
+        stride: 1,
+        edgeArmed: false,
+        brake: 0,
+        hi: true,
+      }
+      trafficCars.push(spawned)
+      env.onTraffic?.(spawned)
     }
-    scene.add(tvis.group)
-    const spawned: Rival = {
-      car: tc,
-      visual: tvis,
-      ai: new AIDriver(tprof, lin),
-      name: def.shortName,
-      color: colorHex(tcolor),
-      progress: ts0,
-      finished: false,
-      finishTime: null,
-      stuckT: 0,
-      cached: holdInput(),
-      stride: 1,
-      edgeArmed: false,
-      brake: 0,
-      hi: true,
-    }
-    trafficCars.push(spawned)
-    env.onTraffic?.(spawned)
-  }
   }
   if (!env.deferTraffic) await spawnTraffic()
   activeTrafficRef.current = trafficCars

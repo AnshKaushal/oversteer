@@ -18,8 +18,10 @@ function betaOf(body: any): number {
   const rx = 1 - 2 * (q.y * q.y + q.z * q.z)
   const rz = 2 * (q.x * q.z - q.w * q.y)
   return (
-    Math.atan2(v.x * rx + v.z * rz, Math.max(1, Math.abs(v.x * fx + v.z * fz))) *
-    DEG
+    Math.atan2(
+      v.x * rx + v.z * rz,
+      Math.max(1, Math.abs(v.x * fx + v.z * fz)),
+    ) * DEG
   )
 }
 
@@ -50,7 +52,9 @@ for (const [gear, kmh, thr] of [
       const t = i / HZ
       const target = t > 1 && t < 1 + tap ? 1 : 0
       const rate = target ? 4.5 : 7
-      steer += Math.sign(target - steer) * Math.min(Math.abs(target - steer), rate / HZ)
+      steer +=
+        Math.sign(target - steer) *
+        Math.min(Math.abs(target - steer), rate / HZ)
       peakSteer = Math.max(peakSteer, steer)
       s.car.update(1 / HZ, { ...idle, throttle: thr, steer } as DriveInput)
       s.world.step()

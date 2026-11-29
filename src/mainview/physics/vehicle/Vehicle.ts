@@ -435,8 +435,7 @@ export class Vehicle {
         : 0,
     )
     const canSlip =
-      g.gear < 0 ||
-      Math.abs(gearRatio) >= SLIP_MIN_RATIO_FRACTION * g.ratio(1)
+      g.gear < 0 || Math.abs(gearRatio) >= SLIP_MIN_RATIO_FRACTION * g.ratio(1)
     this.launch.step(dt, g.gear, input.throttle, coupled)
     this.engine.stepRpm({
       dt,

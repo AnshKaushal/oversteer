@@ -34,7 +34,8 @@ check(
   "only the rain and storm skies rain",
   TIME_OF_DAY_MODES.every(
     (m) =>
-      TIME_OF_DAY_PRESETS[m].rain > 0 === (m.endsWith("-rain") || m.endsWith("-storm")),
+      TIME_OF_DAY_PRESETS[m].rain > 0 ===
+      (m.endsWith("-rain") || m.endsWith("-storm")),
   ),
 )
 check(
@@ -49,7 +50,8 @@ check(
 )
 check(
   "storm fog is tighter than rain, rain tighter than clear",
-  TIME_OF_DAY_PRESETS["day-storm"].fogFar < TIME_OF_DAY_PRESETS["day-rain"].fogFar &&
+  TIME_OF_DAY_PRESETS["day-storm"].fogFar <
+    TIME_OF_DAY_PRESETS["day-rain"].fogFar &&
     TIME_OF_DAY_PRESETS["day-rain"].fogFar < TIME_OF_DAY_PRESETS.day.fogFar,
 )
 check(

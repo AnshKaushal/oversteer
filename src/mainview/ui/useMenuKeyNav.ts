@@ -19,7 +19,12 @@ export function useMenuKeyNav(
       if (!list.length) return
       const i = list.indexOf(document.activeElement as HTMLElement)
       const d = e.key === "ArrowDown" ? 1 : -1
-      const next = i < 0 ? (d > 0 ? 0 : list.length - 1) : (i + d + list.length) % list.length
+      const next =
+        i < 0
+          ? d > 0
+            ? 0
+            : list.length - 1
+          : (i + d + list.length) % list.length
       e.preventDefault()
       list[next].focus()
     }

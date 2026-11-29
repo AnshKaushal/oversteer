@@ -1,4 +1,3 @@
-/** Shared dialog look: matches the settings screen (square panel, Barlow title, mono buttons). */
 export const DIALOG_CARD =
   "border border-white/15 rounded-2xl bg-[#15171a]/95 p-6 text-white backdrop-blur-md"
 export const DIALOG_TITLE =

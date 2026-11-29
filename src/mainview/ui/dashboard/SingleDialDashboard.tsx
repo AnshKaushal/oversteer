@@ -326,7 +326,6 @@ export function SingleDialDashboard({
       >
         <div className={embedded ? "w-full" : "w-[clamp(200px,24vw,320px)]"}>
           <svg viewBox="0 0 400 400" className="block h-auto w-full">
-
             <circle cx={C} cy={C} r={R_RIM} fill="#0a0a0a" />
             <circle
               ref={(el) => void (r.current.rim = el)}

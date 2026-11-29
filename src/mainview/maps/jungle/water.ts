@@ -13,7 +13,8 @@ function waterTexture(): THREE.CanvasTexture {
     const y = Math.random() * 256
     const r = 2 + Math.random() * 7
     const a = Math.random() * 0.12
-    g.fillStyle = Math.random() < 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`
+    g.fillStyle =
+      Math.random() < 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`
     g.beginPath()
     g.ellipse(x, y, r * 1.8, r * 0.6, Math.random() * Math.PI, 0, Math.PI * 2)
     g.fill()
@@ -44,13 +45,19 @@ export class Water {
       bumpMap: this.tex,
       bumpScale: 0.35,
     })
-    this.sea = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000, 1, 1), this.material)
+    this.sea = new THREE.Mesh(
+      new THREE.PlaneGeometry(14000, 14000, 1, 1),
+      this.material,
+    )
     this.sea.rotation.x = -Math.PI / 2
     this.sea.position.y = data.cfg.terrain.seaLevel - 0.12
     this.sea.renderOrder = 2
     this.group.add(this.sea)
 
-    const lake = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r + 3, 48), this.material)
+    const lake = new THREE.Mesh(
+      new THREE.CircleGeometry(LAKE.r + 3, 48),
+      this.material,
+    )
     lake.rotation.x = -Math.PI / 2
     lake.position.set(LAKE.x, LAKE.level - 0.2, LAKE.z)
     lake.renderOrder = 2
@@ -72,7 +79,14 @@ export class Water {
       if (i > 0) s += Math.hypot(r.x[i] - r.x[i - 1], r.z[i] - r.z[i - 1])
       const w = r.halfW[i] * 1.05
       const y = r.level[i] - 0.15
-      pos.push(r.x[i] + nx * w, y, r.z[i] + nz * w, r.x[i] - nx * w, y, r.z[i] - nz * w)
+      pos.push(
+        r.x[i] + nx * w,
+        y,
+        r.z[i] + nz * w,
+        r.x[i] - nx * w,
+        y,
+        r.z[i] - nz * w,
+      )
       uv.push(0, s / 16, 1, s / 16)
     }
     for (let i = 0; i + 1 < r.n; i++) {

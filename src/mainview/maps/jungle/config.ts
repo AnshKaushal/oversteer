@@ -77,5 +77,8 @@ export const DEFAULT_JUNGLE_CONFIG: JungleConfig = {
 export function createJungleConfig(
   o: Partial<{ seed: number }> = {},
 ): JungleConfig {
-  return { ...DEFAULT_JUNGLE_CONFIG, seed: o.seed ?? DEFAULT_JUNGLE_CONFIG.seed }
+  return {
+    ...DEFAULT_JUNGLE_CONFIG,
+    seed: o.seed ?? DEFAULT_JUNGLE_CONFIG.seed,
+  }
 }

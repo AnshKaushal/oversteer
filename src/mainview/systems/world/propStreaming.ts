@@ -90,7 +90,8 @@ export function genSegPropsAll(this: WorldManager, seg: number): PropEntry[] {
     if (rock) {
       const sz = this.rand(seed * 59 + i * 3)
       const u = this.rand(seed * 61 + i * 11)
-      scale = sz < 0.5 ? 0.5 + u * 0.4 : sz < 0.85 ? 1.0 + u * 0.6 : 2.0 + u * 1.0
+      scale =
+        sz < 0.5 ? 0.5 + u * 0.4 : sz < 0.85 ? 1.0 + u * 0.6 : 2.0 + u * 1.0
       const g = this.propVariants[variantIdx].im.geometry
       if (!g.boundingBox) g.computeBoundingBox()
       const h = g.boundingBox!.max.y
@@ -367,7 +368,12 @@ export function syncPropColliders(this: WorldManager) {
           pv.category === "rock" ? t.pos.y + hh : hh,
           t.pos.z - ox * sn + oz * c,
         )
-        .setRotation({ x: 0, y: Math.sin(t.rot / 2), z: 0, w: Math.cos(t.rot / 2) })
+        .setRotation({
+          x: 0,
+          y: Math.sin(t.rot / 2),
+          z: 0,
+          w: Math.cos(t.rot / 2),
+        })
         .setFriction(0.7)
         .setRestitution(0)
       cols.push(world.createCollider(col))

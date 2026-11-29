@@ -114,9 +114,7 @@ export class TrafficUpkeep {
             tc.hi = shouldBeHi
             tc.visual.setDetail(shouldBeHi)
           }
-          tc.visual.setGloss(
-            tc.visual.glossy ? d < 6400 : d < 3600,
-          )
+          tc.visual.setGloss(tc.visual.glossy ? d < 6400 : d < 3600)
         }
       }
     }

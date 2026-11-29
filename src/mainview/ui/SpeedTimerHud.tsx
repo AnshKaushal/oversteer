@@ -33,7 +33,9 @@ function Row({ r }: { r: RunView }) {
           }`}
         >
           {r.state === "armed" && r.time === null ? "READY" : fmt(r.time)}
-          {r.time !== null && <span className="text-[10px] font-semibold"> s</span>}
+          {r.time !== null && (
+            <span className="text-[10px] font-semibold"> s</span>
+          )}
         </span>
         {r.best !== null && (
           <span className="w-[54px] text-right text-[10px] text-gray-400">

@@ -91,8 +91,7 @@ export function PaintPicker({
               style={
                 p.value === null
                   ? {
-                      background:
-                        "#efefef",
+                      background: "#efefef",
                     }
                   : {
                       background: numberToHex(p.value),

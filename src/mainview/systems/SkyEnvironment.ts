@@ -48,13 +48,15 @@ export class SkyEnvironment {
     )
     this.bake.add(dome)
     this.sunMat = new THREE.MeshBasicMaterial({ toneMapped: false })
-    this.sunMesh = new THREE.Mesh(new THREE.SphereGeometry(4, 16, 8), this.sunMat)
+    this.sunMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(4, 16, 8),
+      this.sunMat,
+    )
     this.bake.add(this.sunMesh)
   }
 
   refresh(scene: THREE.Scene) {
-    const bg =
-      scene.background instanceof THREE.Color ? scene.background : null
+    const bg = scene.background instanceof THREE.Color ? scene.background : null
     const fog = scene.fog?.color ?? bg
     if (!bg || !fog) return
     let s = this.sun
@@ -73,7 +75,9 @@ export class SkyEnvironment {
       fog.getHex(),
       s ? s.color.getHex() : "",
       s ? Math.round(s.intensity * 100) : "",
-      s ? `${Math.round(dir.x * 100)},${Math.round(dir.y * 100)},${Math.round(dir.z * 100)}` : "",
+      s
+        ? `${Math.round(dir.x * 100)},${Math.round(dir.y * 100)},${Math.round(dir.z * 100)}`
+        : "",
     ].join("|")
     if (key === this.key) return
     this.key = key
@@ -84,9 +88,7 @@ export class SkyEnvironment {
       this.cache.set(key, target)
     } else {
       this.uniforms.top.value.copy(bg)
-      this.uniforms.horizon.value
-        .copy(fog)
-        .lerp(this.white, 0.25)
+      this.uniforms.horizon.value.copy(fog).lerp(this.white, 0.25)
       this.uniforms.ground.value.copy(fog).multiplyScalar(0.35)
       if (s) {
         this.sunMesh.position.copy(dir).multiplyScalar(40)

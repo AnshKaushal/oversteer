@@ -102,7 +102,8 @@ export function dressHill(
       const g = pv.im.geometry as THREE.BufferGeometry
       if (!g.boundingBox) g.computeBoundingBox()
       const bb = g.boundingBox!
-      const buried = (0.35 + this.rand(seed + k * 61) * 0.25) * (bb.max.y - bb.min.y)
+      const buried =
+        (0.35 + this.rand(seed + k * 61) * 0.25) * (bb.max.y - bb.min.y)
       m.position.y -= bb.min.y * sc + buried * sc
     } else if (upright) m.position.y -= sink
     else m.position.addScaledVector(s.nrm, -sink)

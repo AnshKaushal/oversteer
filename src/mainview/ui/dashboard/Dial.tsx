@@ -106,7 +106,6 @@ export function Dial({
 
   return (
     <svg viewBox={`0 0 ${S} ${S}`} className="block h-auto w-full">
-
       {}
       <path
         ref={refs.rim}

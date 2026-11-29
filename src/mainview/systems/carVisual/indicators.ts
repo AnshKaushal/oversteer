@@ -153,7 +153,8 @@ function amberTexture(map: THREE.Texture): THREE.Texture | null {
 function amberLampMaterial(mesh: THREE.Mesh): THREE.MeshStandardMaterial {
   const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
   const src = mats.find((x) => (x as THREE.MeshStandardMaterial).map) as
-    THREE.MeshStandardMaterial | undefined
+    | THREE.MeshStandardMaterial
+    | undefined
   const map = src?.map ? amberTexture(src.map) : null
   for (const x of mats) {
     const std = x as THREE.MeshStandardMaterial
@@ -478,7 +479,8 @@ export function planIndicators(
       const body = this.tintedMats[0] ?? this.plainPaintMats[0]
       for (const side of ["l", "r"] as const) {
         const mat = amberEnds[z.end][side]?.material as
-          THREE.MeshStandardMaterial | undefined
+          | THREE.MeshStandardMaterial
+          | undefined
         if (!mat) continue
         mat.userData.paintIdle = true
         if (body) mat.color.copy(body.color)
@@ -487,7 +489,8 @@ export function planIndicators(
     if (z.glow) {
       for (const side of ["l", "r"] as const) {
         const mat = amberEnds[z.end][side]?.material as
-          THREE.MeshStandardMaterial | undefined
+          | THREE.MeshStandardMaterial
+          | undefined
         if (mat) {
           mat.userData.glow = z.glow
           if (z.brake) mat.userData.brakeLamp = true

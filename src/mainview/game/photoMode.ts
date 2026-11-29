@@ -5,7 +5,9 @@ export const photoState = { fov: 75, pending: false }
 
 export function setPhotoFov(v: number) {
   photoState.fov = Math.min(FOV_MAX, Math.max(FOV_MIN, v))
-  window.dispatchEvent(new CustomEvent("freecam-fov", { detail: photoState.fov }))
+  window.dispatchEvent(
+    new CustomEvent("freecam-fov", { detail: photoState.fov }),
+  )
 }
 
 export function requestPhoto() {

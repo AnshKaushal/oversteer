@@ -42,7 +42,6 @@ const check = (name: string, cond: boolean, extra = "") => {
   if (!cond) fails++
 }
 
-
 {
   const wd = new WheelDynamics(0.33, INERTIA)
   for (let i = 0; i < 120; i++) wd.step(0, DT, 0, 0, 0)
@@ -179,7 +178,6 @@ const check = (name: string, cond: boolean, extra = "") => {
     `ω=${air.wheels[0].omega}`,
   )
 }
-
 
 function mk() {
   return makeRig(RAPIER, activeCar())

@@ -336,7 +336,6 @@ function contact(over: Record<string, any> = {}) {
   )
 }
 
-
 function mk() {
   return makeRig(RAPIER, activeCar())
 }
@@ -478,7 +477,6 @@ function run(s: ReturnType<typeof mk>, inp: DriveInput, secs: number) {
     `minω=${minOmega.toFixed(2)}`,
   )
 }
-
 
 {
   const s = mk()

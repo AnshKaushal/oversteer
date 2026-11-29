@@ -10,7 +10,13 @@ type Part = "lights" | "tail" | "ampF" | "ampR"
 interface CarRule {
   paint: string[]
   ref: string
-  lamp: (hex: string, x: number, y: number, z: number, verts: number[][]) => Part | null
+  lamp: (
+    hex: string,
+    x: number,
+    y: number,
+    z: number,
+    verts: number[][],
+  ) => Part | null
   ampFColor?: string
   ampRColor?: string
   notPaint?: (hex: string, x: number, y: number, z: number) => boolean
@@ -52,7 +58,14 @@ const RULES: Record<string, CarRule> = {
         return "ampF"
       }
       if (hex === RED && z < 0) return "tail"
-      if (hex === "#45830c" && z < -158 && x >= 38 && x <= 86 && y >= 70 && y <= 81)
+      if (
+        hex === "#45830c" &&
+        z < -158 &&
+        x >= 38 &&
+        x <= 86 &&
+        y >= 70 &&
+        y <= 81
+      )
         return "ampR"
       return null
     },
@@ -65,9 +78,17 @@ const RULES: Record<string, CarRule> = {
     lamp: (hex, x, y, z) => {
       if (hex === WHITE && z > 160 && x >= 50 && y >= 50) return "lights"
       if (hex === RED && z < 0) return "tail"
-      if (hex === "#141414" && z > 165 && x >= 54 && x <= 75 && y >= 50 && y <= 68)
+      if (
+        hex === "#141414" &&
+        z > 165 &&
+        x >= 54 &&
+        x <= 75 &&
+        y >= 50 &&
+        y <= 68
+      )
         return "ampF"
-      if (hex === "#2d2d2d" && z < -192 && near(x, y, 59.5, 81.7) <= 7) return "ampR"
+      if (hex === "#2d2d2d" && z < -192 && near(x, y, 59.5, 81.7) <= 7)
+        return "ampR"
       return null
     },
   },
@@ -140,7 +161,14 @@ const RULES: Record<string, CarRule> = {
     lamp: (hex, x, y, z) => {
       if (hex === WHITE && z > 0) return "lights"
       if (hex === RED && z < 0) return "tail"
-      if (hex === "#141414" && z > 150 && x >= 41 && x <= 81 && y >= 45 && y <= 80)
+      if (
+        hex === "#141414" &&
+        z > 150 &&
+        x >= 41 &&
+        x <= 81 &&
+        y >= 45 &&
+        y <= 80
+      )
         return "ampF"
       return null
     },
@@ -180,7 +208,14 @@ const RULES: Record<string, CarRule> = {
     lamp: (hex, x, y, z) => {
       if (hex === WHITE && z > 0) return "lights"
       if (hex === RED && z < 0) return "tail"
-      if (hex === "#141414" && z > 150 && x >= 54 && x <= 81 && y >= 60 && y <= 84)
+      if (
+        hex === "#141414" &&
+        z > 150 &&
+        x >= 54 &&
+        x <= 81 &&
+        y >= 60 &&
+        y <= 84
+      )
         return "ampF"
       return null
     },
@@ -194,7 +229,9 @@ const RULES: Record<string, CarRule> = {
     swapAmp: true,
     pod: (verts, z) => {
       const inBox = (b: number[]) =>
-        verts.every((v) => v[0] >= b[0] && v[0] <= b[1] && v[1] >= b[2] && v[1] <= b[3])
+        verts.every(
+          (v) => v[0] >= b[0] && v[0] <= b[1] && v[1] >= b[2] && v[1] <= b[3],
+        )
       return z > 0
         ? inBox([50.5, 80.6, 52.2, 59.7])
         : inBox([45, 62.7, 74, 80.2]) || inBox([64.5, 79.6, 72.2, 78.2])
@@ -230,7 +267,6 @@ const TEX_DIR =
 const SRC = "src/mainview/models"
 const OUT_DIRS = [SRC, "src/mainview/public/models"]
 
-
 function readGlb(buf: Buffer) {
   const jsonLen = buf.readUInt32LE(12)
   const json = JSON.parse(buf.subarray(20, 20 + jsonLen).toString("utf8"))
@@ -258,7 +294,6 @@ function writeGlb(json: any, bin: Buffer): Buffer {
   bh.writeUInt32LE(BIN_CHUNK, 4)
   return Buffer.concat([head, jh, jb, bh, bb])
 }
-
 
 function decodePng(png: Buffer) {
   let p = 8
@@ -305,8 +340,14 @@ function decodePng(png: Buffer) {
   }
   return {
     at(u: number, v: number): string {
-      const x = Math.min(w - 1, Math.max(0, Math.floor((u - Math.floor(u)) * w)))
-      const y = Math.min(h - 1, Math.max(0, Math.floor((v - Math.floor(v)) * h)))
+      const x = Math.min(
+        w - 1,
+        Math.max(0, Math.floor((u - Math.floor(u)) * w)),
+      )
+      const y = Math.min(
+        h - 1,
+        Math.max(0, Math.floor((v - Math.floor(v)) * h)),
+      )
       const i = y * stride + x * ch
       return (
         "#" +
@@ -315,7 +356,6 @@ function decodePng(png: Buffer) {
     },
   }
 }
-
 
 interface Prim {
   pos: Float32Array
@@ -395,7 +435,6 @@ function subset(src: Prim, tris: number[], material: number): Prim {
   }
 }
 
-
 const lin = (c: number) =>
   c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
 const rgb = (hex: string) =>
@@ -404,7 +443,6 @@ const lum = (hex: string) => {
   const [r, g, b] = rgb(hex)
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
-
 
 function prepare(file: string): Buffer {
   const rule = RULES[file]
@@ -483,8 +521,12 @@ function prepare(file: string): Buffer {
     })
     return materials.length - 1
   }
-  const AMBER_F = rule.ampFColor ? flat("Indicator_Amber_Front", rule.ampFColor) : -1
-  const AMBER_R = rule.ampRColor ? flat("Indicator_Amber_Rear", rule.ampRColor) : -1
+  const AMBER_F = rule.ampFColor
+    ? flat("Indicator_Amber_Front", rule.ampFColor)
+    : -1
+  const AMBER_R = rule.ampRColor
+    ? flat("Indicator_Amber_Rear", rule.ampRColor)
+    : -1
   const BLACK = rule.pureBlack
     ? materials.push({
         name: "Trim_Black",
@@ -515,9 +557,8 @@ function prepare(file: string): Buffer {
   })
 
   const keepPaint = rule.keepPaint
-    ? materials.push(
-        json.materials.find((m: any) => m.name === "Body_Paint"),
-      ) - 1
+    ? materials.push(json.materials.find((m: any) => m.name === "Body_Paint")) -
+      1
     : -1
 
   const bodyMesh = json.nodes.find((n: any) => n.name === "Body").mesh
@@ -570,7 +611,11 @@ function prepare(file: string): Buffer {
       const ax = Math.abs(x)
       const verts = [0, 1, 2].map((k) => {
         const i = src.idx[t * 3 + k]
-        return [Math.abs(src.pos[i * 3]), src.pos[i * 3 + 1], src.pos[i * 3 + 2]]
+        return [
+          Math.abs(src.pos[i * 3]),
+          src.pos[i * 3 + 1],
+          src.pos[i * 3 + 2],
+        ]
       })
       const part =
         rule.ampMat && triSrc[t] === rule.ampMat
@@ -589,7 +634,8 @@ function prepare(file: string): Buffer {
         const v = tverts[t]
         const d = (i: number, j: number) =>
           Math.hypot(v[i][0] - v[j][0], v[i][1] - v[j][1], v[i][2] - v[j][2])
-        if (Math.max(d(0, 1), d(1, 2), d(0, 2)) > rule.ampMaxEdge!) parts[t] = null
+        if (Math.max(d(0, 1), d(1, 2), d(0, 2)) > rule.ampMaxEdge!)
+          parts[t] = null
       })
     }
     if (rule.ampNear) {
@@ -599,13 +645,20 @@ function prepare(file: string): Buffer {
       })
       const r2 = rule.ampNear * rule.ampNear
       parts.forEach((q, t) => {
-        if ((q !== "ampF" && q !== "ampR") || (rule.ampMat && triSrc[t] === rule.ampMat))
+        if (
+          (q !== "ampF" && q !== "ampR") ||
+          (rule.ampMat && triSrc[t] === rule.ampMat)
+        )
           return
         const reach = (c: number[]) =>
           lampV.some(
-            (v) => (v[0] - c[0]) ** 2 + (v[1] - c[1]) ** 2 + (v[2] - c[2]) ** 2 <= r2,
+            (v) =>
+              (v[0] - c[0]) ** 2 + (v[1] - c[1]) ** 2 + (v[2] - c[2]) ** 2 <=
+              r2,
           )
-        const ok = rule.ampTight ? tverts[t].every(reach) : tverts[t].some(reach)
+        const ok = rule.ampTight
+          ? tverts[t].every(reach)
+          : tverts[t].some(reach)
         if (!ok) parts[t] = null
       })
     }
@@ -619,8 +672,7 @@ function prepare(file: string): Buffer {
       parts.forEach((q, t) => {
         if (!q) return
         const pod =
-          (q === "lights" || q === "tail") &&
-          rule.pod?.(tverts[t], cents[t][2])
+          (q === "lights" || q === "tail") && rule.pod?.(tverts[t], cents[t][2])
         parts[t] = pod ? q : swap[q]
       })
     }
@@ -634,12 +686,19 @@ function prepare(file: string): Buffer {
       for (let t = 0; t < parts.length; t++) {
         if (parts[t]) continue
         const near2 = tverts[t].some((c) =>
-          lampV.some((v) => (v[0] - c[0]) ** 2 + (v[1] - c[1]) ** 2 + (v[2] - c[2]) ** 2 <= r2),
+          lampV.some(
+            (v) =>
+              (v[0] - c[0]) ** 2 + (v[1] - c[1]) ** 2 + (v[2] - c[2]) ** 2 <=
+              r2,
+          ),
         )
         if (!near2) continue
         const h = pal.at(
           [0, 1, 2].reduce((a, k) => a + src.uv[src.idx[t * 3 + k] * 2] / 3, 0),
-          [0, 1, 2].reduce((a, k) => a + src.uv[src.idx[t * 3 + k] * 2 + 1] / 3, 0),
+          [0, 1, 2].reduce(
+            (a, k) => a + src.uv[src.idx[t * 3 + k] * 2 + 1] / 3,
+            0,
+          ),
         )
         left.set(h, (left.get(h) ?? 0) + 1)
       }
@@ -650,14 +709,20 @@ function prepare(file: string): Buffer {
       const [ax, y, z] = cents[t]
       const hex = pal.at(
         [0, 1, 2].reduce((a, k) => a + src.uv[src.idx[t * 3 + k] * 2] / 3, 0),
-        [0, 1, 2].reduce((a, k) => a + src.uv[src.idx[t * 3 + k] * 2 + 1] / 3, 0),
+        [0, 1, 2].reduce(
+          (a, k) => a + src.uv[src.idx[t * 3 + k] * 2 + 1] / 3,
+          0,
+        ),
       )
       let mat = COLOR
       if (part === "lights") mat = LIGHTS
       else if (part === "tail") mat = TAIL
       else if (part === "ampF") mat = AMBER_F
       else if (part === "ampR") mat = AMBER_R
-      else if (rule.extraPaint?.(hex, ax, y, z) && paintIndex.has(rule.extraPaint(hex, ax, y, z)!))
+      else if (
+        rule.extraPaint?.(hex, ax, y, z) &&
+        paintIndex.has(rule.extraPaint(hex, ax, y, z)!)
+      )
         mat = paintIndex.get(rule.extraPaint(hex, ax, y, z)!)!
       else if (keepPaint >= 0 && triSrc[t] === "Body_Paint") mat = keepPaint
       else if (paintIndex.has(hex) && !rule.notPaint?.(hex, ax, y, z))
@@ -746,7 +811,13 @@ function prepare(file: string): Buffer {
         },
         indices:
           n < 65536
-            ? accessor(Uint16Array.from(p.idx), 5123, "SCALAR", p.idx.length, 34963)
+            ? accessor(
+                Uint16Array.from(p.idx),
+                5123,
+                "SCALAR",
+                p.idx.length,
+                34963,
+              )
             : accessor(p.idx, 5125, "SCALAR", p.idx.length, 34963),
         material: p.material,
       }
@@ -776,7 +847,11 @@ function analyze(file: string) {
   for (const p of json.meshes[bodyMesh].primitives) {
     const pr = readPrim(json, bin, p)
     for (let t = 0; t < pr.idx.length / 3; t++) {
-      let u = 0, v = 0, x = 0, y = 0, z = 0
+      let u = 0,
+        v = 0,
+        x = 0,
+        y = 0,
+        z = 0
       for (let k = 0; k < 3; k++) {
         const i = pr.idx[t * 3 + k]
         u += pr.uv[i * 2] / 3
@@ -787,14 +862,28 @@ function analyze(file: string) {
       }
       const hex = pal.at(u, v)
       const ax = Math.abs(x)
-      if (box && (ax < box[0] || ax > box[1] || y < box[2] || y > box[3] || z < box[4] || z > box[5])) continue
+      if (
+        box &&
+        (ax < box[0] ||
+          ax > box[1] ||
+          y < box[2] ||
+          y > box[3] ||
+          z < box[4] ||
+          z > box[5])
+      )
+        continue
       if (process.env.DUMP === hex)
-        console.log(`  tri |x|=${ax.toFixed(1)} y=${y.toFixed(1)} z=${z.toFixed(1)}`)
+        console.log(
+          `  tri |x|=${ax.toFixed(1)} y=${y.toFixed(1)} z=${z.toFixed(1)}`,
+        )
       const s = stats.get(hex) ?? [0, 1e9, -1e9, 1e9, -1e9, 1e9, -1e9]
       s[0]++
-      s[1] = Math.min(s[1], ax); s[2] = Math.max(s[2], ax)
-      s[3] = Math.min(s[3], y); s[4] = Math.max(s[4], y)
-      s[5] = Math.min(s[5], z); s[6] = Math.max(s[6], z)
+      s[1] = Math.min(s[1], ax)
+      s[2] = Math.max(s[2], ax)
+      s[3] = Math.min(s[3], y)
+      s[4] = Math.max(s[4], y)
+      s[5] = Math.min(s[5], z)
+      s[6] = Math.max(s[6], z)
       stats.set(hex, s)
     }
   }

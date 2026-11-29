@@ -156,7 +156,11 @@ export class LampSet {
         }),
       )
       this.fadeMats.push(this.poolMat)
-      this.pool = new THREE.InstancedMesh(poolGeo, this.poolMat, this.poolIdx.length)
+      this.pool = new THREE.InstancedMesh(
+        poolGeo,
+        this.poolMat,
+        this.poolIdx.length,
+      )
       this.poolIdx.forEach((i, k) => {
         const r = o.radius(i) * 7
         p.set(pos[i * 3], 0.045, pos[i * 3 + 2])

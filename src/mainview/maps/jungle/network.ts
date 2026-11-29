@@ -1,4 +1,13 @@
-import { PlanGrid, chaikin, eraseLoops, planPath, relaxCurvature, resample, smoothPath, type Pt } from "./planner"
+import {
+  PlanGrid,
+  chaikin,
+  eraseLoops,
+  planPath,
+  relaxCurvature,
+  resample,
+  smoothPath,
+  type Pt,
+} from "./planner"
 import { Heightmap, type TerrainGen } from "./terrain"
 import type { Hydrology } from "./hydrology"
 import type { RoadConfig } from "./config"
@@ -26,9 +35,7 @@ export interface RoadEdge {
   lengthM: number
 }
 
-export type EndSpec =
-  | { at: [number, number] }
-  | { join: [number, number] }
+export type EndSpec = { at: [number, number] } | { join: [number, number] }
 
 export interface EdgeSpec {
   id: string
@@ -75,7 +82,10 @@ export class RoadNetwork {
     const idx = this.edges.length
     this.edges.push(e)
     for (let i = 0; i < e.n; i++) {
-      const k = this.key(Math.floor(e.x[i] / this.cell), Math.floor(e.z[i] / this.cell))
+      const k = this.key(
+        Math.floor(e.x[i] / this.cell),
+        Math.floor(e.z[i] / this.cell),
+      )
       let b = this.buckets.get(k)
       if (!b) this.buckets.set(k, (b = []))
       b.push(idx, i)
@@ -206,13 +216,12 @@ export class NetworkBuilder {
         if (g.h[k] < 2.6) g.blocked[k] = 1
         if (Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE.r + 10) g.blocked[k] = 1
         const rv = hydro.riverNear(x, z)
-        if (rv.dist < rv.halfW + 32) g.mult[k] = rv.dist < rv.halfW + 14 ? 40 : 14
+        if (rv.dist < rv.halfW + 32)
+          g.mult[k] = rv.dist < rv.halfW + 14 ? 40 : 14
       }
     this.baseMult = g.mult.slice()
   }
 
-  // kept for reference: reuse of existing corridors made spurs run along the
-  // parent road. Junctions are now trimmed explicitly instead.
   // @ts-ignore unused
   private discount(e: RoadEdge) {
     const g = this.grid
@@ -230,9 +239,6 @@ export class NetworkBuilder {
 
   private resolve(s: EndSpec): { p: Pt; pin: number | null } {
     if ("join" in s) {
-      // Seeds change the coastline, so a site can end up far from the ring.
-      // Search widely and, if there is still no road, start the spur at the
-      // site itself instead of aborting world generation.
       const h = this.net.project(s.join[0], s.join[1], 1200)
       if (!h) return { p: { x: s.join[0], z: s.join[1] }, pin: null }
       return { p: { x: h.x, z: h.z }, pin: h.y }
@@ -240,7 +246,6 @@ export class NetworkBuilder {
     return { p: { x: s.at[0], z: s.at[1] }, pin: null }
   }
 
-  /** Straight-line fallback when A* cannot find a corridor on a rough seed. */
   private straight(a: Pt, b: Pt): Pt[] {
     const d = Math.hypot(b.x - a.x, b.z - a.z)
     const n = Math.max(2, Math.ceil(d / 24))
@@ -253,7 +258,14 @@ export class NetworkBuilder {
   }
 
   private finish(
-    spec: { id: string; name: string; paved: boolean; half: number; tunnel?: boolean; smooth?: number },
+    spec: {
+      id: string
+      name: string
+      paved: boolean
+      half: number
+      tunnel?: boolean
+      smooth?: number
+    },
     raw: Pt[],
     pin0: number | null,
     pin1: number | null,
@@ -271,8 +283,6 @@ export class NetworkBuilder {
       cfg.sampleM,
       closed,
     )
-    // relaxation nudges single points; finish with a light low-pass so the
-    // centreline is a clean curve (no sample-to-sample wobble)
     const sm = resample(smoothPath(sm0, 4, 30, closed, 5), cfg.sampleM)
     const n = sm.length
     const e: RoadEdge = {
@@ -303,7 +313,9 @@ export class NetworkBuilder {
       const l = Math.hypot(dx, dz) || 1
       e.tx[i] = dx / l
       e.tz[i] = dz / l
-      if (i > 0) e.s[i] = e.s[i - 1] + Math.hypot(e.x[i] - e.x[i - 1], e.z[i] - e.z[i - 1])
+      if (i > 0)
+        e.s[i] =
+          e.s[i - 1] + Math.hypot(e.x[i] - e.x[i - 1], e.z[i] - e.z[i - 1])
     }
     e.lengthM = e.s[n - 1]
     const base = new Float32Array(n)
@@ -311,13 +323,15 @@ export class NetworkBuilder {
     let y = avg(base, 10, 2)
     for (let i = 0; i < n; i++) {
       const rv = hydro.riverNear(e.x[i], e.z[i])
-      if (rv.dist < rv.halfW + 4 && Math.abs(base[i] - rv.level) < 9) e.flag[i] = FLAG_BRIDGE
+      if (rv.dist < rv.halfW + 4 && Math.abs(base[i] - rv.level) < 9)
+        e.flag[i] = FLAG_BRIDGE
     }
     const grow = (f: number, by: number) => {
       const src = e.flag.slice()
       for (let i = 0; i < n; i++)
         if (src[i] & f)
-          for (let k = Math.max(0, i - by); k <= Math.min(n - 1, i + by); k++) e.flag[k] |= f
+          for (let k = Math.max(0, i - by); k <= Math.min(n - 1, i + by); k++)
+            e.flag[k] |= f
     }
     grow(FLAG_BRIDGE, 6)
     if (spec.tunnel) {
@@ -329,11 +343,10 @@ export class NetworkBuilder {
           at = i
         }
       const half = Math.round(150 / cfg.sampleM)
-      for (let i = Math.max(2, at - half); i < Math.min(n - 2, at + half); i++) e.flag[i] |= FLAG_TUNNEL
+      for (let i = Math.max(2, at - half); i < Math.min(n - 2, at + half); i++)
+        e.flag[i] |= FLAG_TUNNEL
     }
     const flat = new Uint8Array(n)
-    // wherever this road runs over another one, force the same height so the
-    // two ribbons meet flush (a real at-grade intersection, no overlap/float)
     const cross = new Float32Array(n).fill(NaN)
     for (let i = 0; i < n; i++) {
       const h = this.net.project(e.x[i], e.z[i], spec.half + 9)
@@ -350,9 +363,10 @@ export class NetworkBuilder {
         while (j < n && e.flag[j]) j++
         const a = Math.max(0, i - 1)
         const b = Math.min(n - 1, j)
-        // a span between two very different heights can't be level; let the
-        // grade limiter ramp it instead of forcing a cliff
-        if (Math.abs(y[b] - y[a]) / Math.max(1, b - a) > cfg.maxGrade * cfg.sampleM * 0.9) {
+        if (
+          Math.abs(y[b] - y[a]) / Math.max(1, b - a) >
+          cfg.maxGrade * cfg.sampleM * 0.9
+        ) {
           i = j
           continue
         }
@@ -373,10 +387,9 @@ export class NetworkBuilder {
     if (closed) {
       pin0 = pin1 = (y[0] + y[n - 1]) / 2
     }
-    // Ramp away from pinned junction heights at a drivable grade first, so
-    // later level sections (tunnel/bridge) are reachable from the junction.
     if (pin0 !== null)
-      for (let i = 0; i < n; i++) y[i] = clamp(y[i], pin0 - gd * 0.85 * i, pin0 + gd * 0.85 * i)
+      for (let i = 0; i < n; i++)
+        y[i] = clamp(y[i], pin0 - gd * 0.85 * i, pin0 + gd * 0.85 * i)
     if (pin1 !== null)
       for (let i = 0; i < n; i++) {
         const k = n - 1 - i
@@ -387,15 +400,15 @@ export class NetworkBuilder {
     straighten()
     limitGrade(y, gd, pin0, pin1, flat)
     y = avg(y, 3, 2)
-    if (pin0 !== null) for (let i = 0; i < 4; i++) y[i] = lerp(pin0, y[i], i / 4)
-    if (pin1 !== null) for (let i = 0; i < 4; i++) y[n - 1 - i] = lerp(pin1, y[n - 1 - i], i / 4)
+    if (pin0 !== null)
+      for (let i = 0; i < 4; i++) y[i] = lerp(pin0, y[i], i / 4)
+    if (pin1 !== null)
+      for (let i = 0; i < 4; i++) y[n - 1 - i] = lerp(pin1, y[n - 1 - i], i / 4)
     straighten()
     if (pin0 !== null) y[0] = pin0
     if (pin1 !== null) y[n - 1] = pin1
     limitGrade(y, cfg.maxGrade * cfg.sampleM, pin0, pin1, flat)
     for (let i = 0; i < n; i++) e.y[i] = y[i]
-    // Where this road overlaps an existing one (junction / crossing) its surface
-    // must be exactly that road's surface, or the car meets a kerb-sized step.
     for (let i = 0; i < n; i++) {
       const reach = spec.half + 14
       const h = this.net.project(e.x[i], e.z[i], reach)
@@ -404,7 +417,9 @@ export class NetworkBuilder {
       const lat = (e.x[i] - h.x) * -h.tz + (e.z[i] - h.z) * h.tx
       const yp = h.y - pe.bank[h.i] * clamp(lat, -pe.half, pe.half)
       const inner = pe.half + spec.half + 1
-      const w = (1 - smoothstep(inner, inner + 26, h.dist)) * (1 - smoothstep(0.8, 2.5, Math.abs(h.y - e.y[i])))
+      const w =
+        (1 - smoothstep(inner, inner + 26, h.dist)) *
+        (1 - smoothstep(0.8, 2.5, Math.abs(h.y - e.y[i])))
       if (w > 0) e.y[i] = lerp(e.y[i], yp, w)
     }
     limitGrade(e.y, cfg.maxGrade * cfg.sampleM * 0.97, null, null)
@@ -419,11 +434,6 @@ export class NetworkBuilder {
     }
     const bk = avg(e.bank, 6, 2)
     for (let i = 0; i < n; i++) e.bank[i] = bk[i]
-    // Match the parent road's whole surface plane at an at-grade junction.
-    // Matching only the centreline is not enough: parents are often on a
-    // grade, so a flat cross-section cuts through them and one corner of the
-    // junction floats while the other sinks. Tilt the joining cross-section
-    // to the parent's grade + bank, fading it out along the approach.
     for (let i = 0; i < n; i++) {
       const h = this.net.project(e.x[i], e.z[i], spec.half + 12)
       if (!h || Math.abs(h.y - e.y[i]) > 3) continue
@@ -497,15 +507,14 @@ export class NetworkBuilder {
     const { cfg } = this.env
     const g = this.grid
     const ends = spec.via.map((v) => this.resolve(v))
-    // Keep new roads off existing ones (except at their own junction ends):
-    // two roads sharing ground at different heights is what made stacked ribbons.
     const pen: number[] = []
     {
       const n = g.n
       const keep = [ends[0].p, ends[ends.length - 1].p]
       for (const o of this.net.edges)
         for (let i = 0; i < o.n; i += 2) {
-          if (keep.some((q) => Math.hypot(q.x - o.x[i], q.z - o.z[i]) < 90)) continue
+          if (keep.some((q) => Math.hypot(q.x - o.x[i], q.z - o.z[i]) < 90))
+            continue
           const ci = g.ix(o.x[i])
           const cj = g.iz(o.z[i])
           for (let dj = -1; dj <= 1; dj++)
@@ -535,31 +544,23 @@ export class NetworkBuilder {
     all[all.length - 1] = ends[ends.length - 1].p
     let pin0 = ends[0].pin
     let pin1 = ends[ends.length - 1].pin
-    // A junction must be a clean branch: drop the stretch where the new road
-    // merely runs beside its parent and attach where it actually departs.
-    const trim = (path: Pt[], rev: boolean): { path: Pt[]; pin: number | null } => {
+    const trim = (
+      path: Pt[],
+      rev: boolean,
+    ): { path: Pt[]; pin: number | null } => {
       const P = rev ? path.slice().reverse() : path.slice()
       let f = 0
       while (f < P.length - 3 && this.net.project(P[f].x, P[f].z, TRIM_D)) f++
       if (f === 0) return { path, pin: null }
       const hit = this.net.project(P[f - 1].x, P[f - 1].z, TRIM_D)
       if (!hit) return { path, pin: null }
-      // Attach at the parent's NEAR EDGE, not its centreline. Ending on the
-      // centreline lays half a ribbon (with its centre dashes and white edge
-      // lines) across the parent road — the "road on top of a road" artifact.
-      // A small overlap keeps the two surfaces joined with no gap.
       const pe = this.net.edges[hit.edge]
-      // Use the point where the path has clearly left the parent to pick the
-      // approach side. P[f-1] can still sit on the far side of the parent,
-      // which would put the attach point there and make the path double back.
       const depart = P[Math.min(f, P.length - 1)]
       const dx = depart.x - hit.x
       const dz = depart.z - hit.z
       const dl = Math.hypot(dx, dz) || 1
       const ux = dx / dl
       const uz = dz / dl
-      // On an oblique junction the new road's end cross-section is skewed:
-      // its corners reach past the parent's edge unless we attach deeper in.
       const skew = Math.abs(ux * hit.tx + uz * hit.tz) * spec.half
       const setback = Math.max(0, pe.half - 0.8 - skew)
       const x = hit.x + ux * setback
@@ -600,18 +601,32 @@ export function carveNetwork(hm: Heightmap, net: RoadNetwork) {
   for (const e of net.edges) {
     const core = e.half + 3.2
     for (let i = 0; i + 1 < e.n; i++) {
-      const tunnel = (e.flag[i] & FLAG_TUNNEL) !== 0 && (e.flag[i + 1] & FLAG_TUNNEL) !== 0
-      const bridge = (e.flag[i] & FLAG_BRIDGE) !== 0 && (e.flag[i + 1] & FLAG_BRIDGE) !== 0
+      const tunnel =
+        (e.flag[i] & FLAG_TUNNEL) !== 0 && (e.flag[i + 1] & FLAG_TUNNEL) !== 0
+      const bridge =
+        (e.flag[i] & FLAG_BRIDGE) !== 0 && (e.flag[i + 1] & FLAG_BRIDGE) !== 0
       const ax = e.x[i]
       const az = e.z[i]
       const sx = e.x[i + 1] - ax
       const sz = e.z[i + 1] - az
       const len2 = sx * sx + sz * sz
       const reach = tunnel ? 34 : core + 46
-      const i0 = Math.max(0, Math.floor((Math.min(ax, ax + sx) - reach + hm.half) / c))
-      const i1 = Math.min(stride - 1, Math.ceil((Math.max(ax, ax + sx) + reach + hm.half) / c))
-      const j0 = Math.max(0, Math.floor((Math.min(az, az + sz) - reach + hm.half) / c))
-      const j1 = Math.min(stride - 1, Math.ceil((Math.max(az, az + sz) + reach + hm.half) / c))
+      const i0 = Math.max(
+        0,
+        Math.floor((Math.min(ax, ax + sx) - reach + hm.half) / c),
+      )
+      const i1 = Math.min(
+        stride - 1,
+        Math.ceil((Math.max(ax, ax + sx) + reach + hm.half) / c),
+      )
+      const j0 = Math.max(
+        0,
+        Math.floor((Math.min(az, az + sz) - reach + hm.half) / c),
+      )
+      const j1 = Math.min(
+        stride - 1,
+        Math.ceil((Math.max(az, az + sz) + reach + hm.half) / c),
+      )
       const inv = 1 / Math.sqrt(len2)
       const nx = -sz * inv
       const nz = sx * inv
@@ -633,8 +648,6 @@ export function carveNetwork(hm: Heightmap, net: RoadNetwork) {
             continue
           }
           if (bridge) {
-            // keep the valley under a bridge open: terrain must stay well
-            // below the deck, with slopes rising away from it
             const inner = [-3, -2, -1, 0, 1, 2, 3, 4].every((o) => {
               const q = i + o
               return q < 0 || q >= e.n || (e.flag[q] & FLAG_BRIDGE) !== 0
@@ -662,11 +675,12 @@ export function carveNetwork(hm: Heightmap, net: RoadNetwork) {
     if (isFinite(d)) {
       const core = coreOf[k]
       const diff = orig - tgtY[k]
-      const bankW = clamp(Math.abs(diff) * (diff > 0 ? 2.1 : 2.8), 5, 60) // gentler banks: no stair-step terraces
+      const bankW = clamp(Math.abs(diff) * (diff > 0 ? 2.1 : 2.8), 5, 60)
       const w = 1 - smoothstep(core, core + bankW, d)
       h = lerp(orig, tgtY[k], w)
     }
-    if (ceilY[k] < 1e8 && !(isFinite(d) && d < coreOf[k] + 3)) h = Math.min(h, ceilY[k])
+    if (ceilY[k] < 1e8 && !(isFinite(d) && d < coreOf[k] + 3))
+      h = Math.min(h, ceilY[k])
     if (moundY[k] > -1e8) {
       const w = 1 - smoothstep(14, 32, moundD[k])
       const raised = lerp(h, Math.max(h, moundY[k]), w)
@@ -674,10 +688,6 @@ export function carveNetwork(hm: Heightmap, net: RoadNetwork) {
     }
     hm.data[k] = h
   }
-  // The carve picks the nearest road per cell, so where two roads at different heights
-  // (a lay-by above or below its main road, a switchback) compete, the banks show hard
-  // terraces. Relax only the bank cells, never the road bed (d < core), so the driving
-  // surface stays exact while the hillside flows between the roads.
   {
     const bank = (k: number) => isFinite(bestD[k]) && bestD[k] > coreOf[k] + 5
     for (let pass = 0; pass < 3; pass++) {
@@ -687,24 +697,27 @@ export function carveNetwork(hm: Heightmap, net: RoadNetwork) {
           const k = j * stride + ii
           if (!bank(k) || moundY[k] > -1e8 || ceilY[k] < 1e8) continue
           let sum = 0
-          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) sum += src[k + dj * stride + di]
+          for (let dj = -1; dj <= 1; dj++)
+            for (let di = -1; di <= 1; di++) sum += src[k + dj * stride + di]
           hm.data[k] = lerp(src[k], sum / 9, 0.6)
         }
     }
   }
-  // Open the tunnel portals. The mound above a tunnel extends past its ends,
-  // burying the last stretch of the approach road. Cut a notch back down to
-  // road level at both ends of every tunnel run, tapering into the hillside.
-  // Road samples are 3 m apart, so ~9 samples is a 27 m portal taper. Must be
-  // strictly greater than the 4 used as smoothstep's lower edge below.
   const portalN = 9
   for (const e of net.edges) {
     let i = 0
     while (i < e.n) {
-      if (!(e.flag[i] & FLAG_TUNNEL)) { i++; continue }
+      if (!(e.flag[i] & FLAG_TUNNEL)) {
+        i++
+        continue
+      }
       let j = i
-      while (j < e.n && (e.flag[j] & FLAG_TUNNEL)) j++
-      for (let k = Math.max(0, i - portalN); k <= Math.min(e.n - 1, j + portalN); k++) {
+      while (j < e.n && e.flag[j] & FLAG_TUNNEL) j++
+      for (
+        let k = Math.max(0, i - portalN);
+        k <= Math.min(e.n - 1, j + portalN);
+        k++
+      ) {
         const portalDist = Math.min(Math.abs(k - i), Math.abs(k - j))
         const wBig = smoothstep(4, portalN, portalDist)
         if (!Number.isFinite(wBig) || wBig >= 1) continue
@@ -712,9 +725,15 @@ export function carveNetwork(hm: Heightmap, net: RoadNetwork) {
         const core = e.half + 3.2
         const reach = core + 20
         const i0 = Math.max(0, Math.floor((e.x[k] - reach + hm.half) / c))
-        const i1 = Math.min(stride - 1, Math.ceil((e.x[k] + reach + hm.half) / c))
+        const i1 = Math.min(
+          stride - 1,
+          Math.ceil((e.x[k] + reach + hm.half) / c),
+        )
         const j0 = Math.max(0, Math.floor((e.z[k] - reach + hm.half) / c))
-        const j1 = Math.min(stride - 1, Math.ceil((e.z[k] + reach + hm.half) / c))
+        const j1 = Math.min(
+          stride - 1,
+          Math.ceil((e.z[k] + reach + hm.half) / c),
+        )
         for (let zz = j0; zz <= j1; zz++)
           for (let xx = i0; xx <= i1; xx++) {
             const d = Math.hypot(hm.worldX(xx) - e.x[k], hm.worldZ(zz) - e.z[k])
@@ -745,7 +764,13 @@ export interface PlacedPullout {
 
 export function addPullouts(
   net: RoadNetwork,
-  specs: readonly { id: string; kind: "viewpoint" | "gas" | "parking"; near: [number, number]; side: 1 | -1; label: string }[],
+  specs: readonly {
+    id: string
+    kind: "viewpoint" | "gas" | "parking"
+    near: [number, number]
+    side: 1 | -1
+    label: string
+  }[],
 ): PlacedPullout[] {
   const out: PlacedPullout[] = []
   for (const sp of specs) {

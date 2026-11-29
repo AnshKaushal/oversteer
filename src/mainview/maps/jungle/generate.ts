@@ -89,22 +89,31 @@ export function generateIsland(cfg: JungleConfig): IslandData {
   let rc = carveRiver(hm, river)
   const hydro = makeHydrology(hm, river)
 
-  const builder = new NetworkBuilder({ hm, gen, hydro, cfg: cfg.roads, seed: cfg.seed })
+  const builder = new NetworkBuilder({
+    hm,
+    gen,
+    hydro,
+    cfg: cfg.roads,
+    seed: cfg.seed,
+  })
   builder.ring(RING)
   for (const e of EDGES) builder.edge(e)
   const net = builder.net
   const pullouts = addPullouts(net, PULLOUTS)
   carveNetwork(hm, net)
 
-  // Roads were carved after the river. Wherever a road cut lowered the ground
-  // beside the channel, bring the water down with it (downstream-monotone) and
-  // re-cut the bed, so the water surface always sits in a channel instead of
-  // hanging over a road cut.
   {
     let run = Infinity
     for (let i = 0; i < river.n; i++) {
       let lo = Infinity
-      for (const [dx, dz] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]]) lo = Math.min(lo, hm.sample(river.x[i] + dx, river.z[i] + dz))
+      for (const [dx, dz] of [
+        [0, 0],
+        [4, 0],
+        [-4, 0],
+        [0, 4],
+        [0, -4],
+      ])
+        lo = Math.min(lo, hm.sample(river.x[i] + dx, river.z[i] + dz))
       run = Math.min(run, river.level[i], lo + 1.5)
       river.level[i] = Math.max(run, -0.4)
     }
@@ -117,20 +126,37 @@ export function generateIsland(cfg: JungleConfig): IslandData {
     for (let i = 0; i < stride; i++) {
       const k = j * stride + i
       if (rc.dist[k] < rc.hw[k] + 5) wet[k] = 1
-      else if (Math.hypot(hm.worldX(i) - LAKE.x, hm.worldZ(j) - LAKE.z) < LAKE.r + 6) wet[k] = 1
+      else if (
+        Math.hypot(hm.worldX(i) - LAKE.x, hm.worldZ(j) - LAKE.z) <
+        LAKE.r + 6
+      )
+        wet[k] = 1
     }
   const surf = new Uint8Array(stride * stride)
   const roadDist = new Float32Array(stride * stride).fill(999)
   for (const e of net.edges) {
     const reach = e.half + 10
     for (let i = 0; i < e.n; i++) {
-      const i0 = Math.max(0, Math.floor((e.x[i] - reach + hm.half) / hm.cfg.cellM))
-      const i1 = Math.min(stride - 1, Math.ceil((e.x[i] + reach + hm.half) / hm.cfg.cellM))
-      const j0 = Math.max(0, Math.floor((e.z[i] - reach + hm.half) / hm.cfg.cellM))
-      const j1 = Math.min(stride - 1, Math.ceil((e.z[i] + reach + hm.half) / hm.cfg.cellM))
+      const i0 = Math.max(
+        0,
+        Math.floor((e.x[i] - reach + hm.half) / hm.cfg.cellM),
+      )
+      const i1 = Math.min(
+        stride - 1,
+        Math.ceil((e.x[i] + reach + hm.half) / hm.cfg.cellM),
+      )
+      const j0 = Math.max(
+        0,
+        Math.floor((e.z[i] - reach + hm.half) / hm.cfg.cellM),
+      )
+      const j1 = Math.min(
+        stride - 1,
+        Math.ceil((e.z[i] + reach + hm.half) / hm.cfg.cellM),
+      )
       for (let j = j0; j <= j1; j++)
         for (let ii = i0; ii <= i1; ii++) {
-          const d = Math.hypot(hm.worldX(ii) - e.x[i], hm.worldZ(j) - e.z[i]) - e.half
+          const d =
+            Math.hypot(hm.worldX(ii) - e.x[i], hm.worldZ(j) - e.z[i]) - e.half
           const k = j * stride + ii
           if (d < roadDist[k]) {
             roadDist[k] = d

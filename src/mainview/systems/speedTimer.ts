@@ -92,9 +92,7 @@ export class SpeedTimer {
       }
       if (r.state === "running") {
         const finished = up ? v >= r.to : v <= r.to
-        const aborted = up
-          ? fromRest ? v < ARM_EPS : v < r.from
-          : v > r.from
+        const aborted = up ? (fromRest ? v < ARM_EPS : v < r.from) : v > r.from
         if (finished) {
           const time = Math.max(0, cross(r.to) - r.t0)
           r.time = time

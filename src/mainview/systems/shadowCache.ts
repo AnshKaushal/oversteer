@@ -29,8 +29,6 @@ export function syncShadowOffset(
   return true
 }
 
-// True only when `o` is visible and lives in this very scene. Cars from a
-// previous session (restart) can still hang off their old, discarded scene.
 function attached(o: THREE.Object3D, scene: THREE.Scene): boolean {
   let p: THREE.Object3D | null = o
   while (p) {
@@ -53,10 +51,6 @@ export class ShadowCache {
   private readonly roots: THREE.Object3D[] = []
   private readonly saved: THREE.Object3D[] = []
   private readonly noop = () => {}
-  /**
-   * On: static geometry is baked once and cars are re-drawn on top each frame.
-   * Off: the sun's shadow map is rendered normally every frame.
-   */
   enabled = true
 
   constructor() {
@@ -109,8 +103,6 @@ export class ShadowCache {
     const sm = renderer.shadowMap as THREE.WebGLShadowMap & {
       __cacheBase?: THREE.WebGLShadowMap["render"]
     }
-    // A previous session's hook may still be installed (restart): always
-    // unwrap to the true renderer method so only one cache ever runs.
     if (sm.__cacheBase) sm.render = sm.__cacheBase
     sm.__cacheBase = sm.render
     const orig = sm.render.bind(sm)
@@ -190,11 +182,8 @@ export class ShadowCache {
     if (!cacheMap) return
     sun.shadow.autoUpdate = false
     sun.shadow.matrix.copy(this.cacheLight.shadow.matrix)
-    // Start every frame from an empty map. The dynamic pass below never clears,
-    // so if the depth blit is dropped by a driver (it binds the destination
-    // texture while it is a framebuffer attachment) old car shadows would
-    // accumulate into streaks instead of being replaced.
-    const prevTarget = renderer.getRenderTarget() as THREE.WebGLRenderTarget | null
+    const prevTarget =
+      renderer.getRenderTarget() as THREE.WebGLRenderTarget | null
     renderer.setRenderTarget(sun.shadow.map as THREE.WebGLRenderTarget)
     renderer.clear(false, true, false)
     renderer.setRenderTarget(prevTarget)
@@ -202,8 +191,6 @@ export class ShadowCache {
       cacheMap.depthTexture!,
       sun.shadow.map.depthTexture!,
     )
-    // copyTextureToTexture leaves the shadow map bound to a texture unit; drawing
-    // into it next would be a feedback loop that strict drivers (Metal) discard.
     renderer.state.unbindTexture()
 
     this.collectRoots(scene)

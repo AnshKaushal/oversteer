@@ -40,5 +40,7 @@ for (const f of readdirSync(SRC).filter((n) => n.endsWith(".glb"))) {
   after += b
   console.log(`${f}: ${(a / 1e6).toFixed(2)}MB -> ${(b / 1e6).toFixed(2)}MB`)
 }
-console.log(`total ${(before / 1e6).toFixed(1)}MB -> ${(after / 1e6).toFixed(1)}MB`)
+console.log(
+  `total ${(before / 1e6).toFixed(1)}MB -> ${(after / 1e6).toFixed(1)}MB`,
+)
 void verify

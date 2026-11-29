@@ -1,6 +1,10 @@
 import { useEffect, useRef } from "react"
 import { SURFACES, type SurfaceId } from "../../systems/garageSurfaces"
-import { getBoardElement, getPillElement, pillPositions } from "../../systems/garageBoard"
+import {
+  getBoardElement,
+  getPillElement,
+  pillPositions,
+} from "../../systems/garageBoard"
 import { getFocus, getHot, setFocus, setHot } from "../../systems/garageFocus"
 import { dyno } from "../../systems/dyno"
 
@@ -80,8 +84,10 @@ function navigateOrbit(dir: Dir) {
   if (!pts.length) return
   const arrow = liveArrow()
   const cur = getHot()
-  const from = (arrow && pts.find((p) => p.key === arrow)) ||
-    pts.find((p) => p.key === cur) || null
+  const from =
+    (arrow && pts.find((p) => p.key === arrow)) ||
+    pts.find((p) => p.key === cur) ||
+    null
   const next = pick(
     from,
     pts,

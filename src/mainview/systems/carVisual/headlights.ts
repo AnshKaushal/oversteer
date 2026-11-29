@@ -5,7 +5,6 @@ import type { CarVisual } from "../CarVisual"
 import { HEADLIGHT_CONE } from "../headlightCutoff"
 import { setLampChannels } from "./lampChannels"
 
-// NPC lamp glow strength relative to the player's car (cheaper bloom/emissive).
 const NPC_GLOW = 0.45
 
 function makeBeams(
@@ -390,7 +389,10 @@ export function hasHeadlights(this: CarVisual): boolean {
 
 export function setBrake(this: CarVisual, level: number) {
   if (this.brakeLights.length === 0 && this.lampChannels.length === 0) return
-  const want = level > BRAKE_LAMP_THRESHOLD ? 1 : 0
+  const want =
+    level > (this.brakeLevel ? BRAKE_LAMP_THRESHOLD * 0.5 : BRAKE_LAMP_THRESHOLD * 2)
+      ? 1
+      : 0
   if (want === this.brakeLevel) return
   this.brakeLevel = want
   for (const ch of this.lampChannels)

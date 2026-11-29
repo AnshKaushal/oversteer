@@ -1,9 +1,7 @@
 import { LIGHTNING_TINT } from "./constants"
 import * as THREE from "three"
 import { horizonFade, setSunBlur, setSunOpacity } from "../sunDisc"
-import {
-  type TimeOfDayPreset,
-} from "../../constants/timeOfDay"
+import { type TimeOfDayPreset } from "../../constants/timeOfDay"
 import type { WorldManager } from "../WorldManager"
 
 export function hazedSky(

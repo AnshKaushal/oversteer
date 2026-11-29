@@ -28,7 +28,10 @@ export const SKY_WEATHER_LABELS: Record<SkyWeather, string> = {
   storm: "Storm",
 }
 
-export function composeMode(phase: DayPhase, weather: SkyWeather): TimeOfDayMode {
+export function composeMode(
+  phase: DayPhase,
+  weather: SkyWeather,
+): TimeOfDayMode {
   return weather === "clear" ? phase : `${phase}-${weather}`
 }
 

@@ -7,7 +7,11 @@ export class FinalPass extends Pass {
   private cs: string | null = null
   private tm: THREE.ToneMapping | null = null
   private hasAO = false
-  getAO: () => { tex: THREE.Texture; depth: THREE.Texture; proj: THREE.Vector4 } | null = () => null
+  getAO: () => {
+    tex: THREE.Texture
+    depth: THREE.Texture
+    proj: THREE.Vector4
+  } | null = () => null
 
   constructor() {
     super()
@@ -148,7 +152,10 @@ export class FinalPass extends Pass {
       this.cs = renderer.outputColorSpace
       this.tm = renderer.toneMapping
       const d: Record<string, string> = {}
-      if (THREE.ColorManagement.getTransfer(this.cs as THREE.ColorSpace) === THREE.SRGBTransfer)
+      if (
+        THREE.ColorManagement.getTransfer(this.cs as THREE.ColorSpace) ===
+        THREE.SRGBTransfer
+      )
         d.SRGB_TRANSFER = ""
       const names: Partial<Record<number, string>> = {
         [THREE.LinearToneMapping]: "LINEAR_TONE_MAPPING",

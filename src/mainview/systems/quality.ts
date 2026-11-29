@@ -1,12 +1,12 @@
-import type { AppSettings } from "./settings";
+import type { AppSettings } from "./settings"
 
-export type QualityPreset = "low" | "medium" | "high" | "ultra";
+export type QualityPreset = "low" | "medium" | "high" | "ultra"
 export const QUALITY_PRESETS: QualityPreset[] = [
   "low",
   "medium",
   "high",
   "ultra",
-];
+]
 
 export type EffectKey = "bloom" | "ambientOcclusion" | "wetReflections"
 
@@ -50,7 +50,7 @@ type Bundle = Pick<
   | "fog"
   | "streetLights"
   | EffectKey
->;
+>
 
 const BUNDLES: Record<QualityPreset, Bundle> = {
   low: {
@@ -109,7 +109,7 @@ const BUNDLES: Record<QualityPreset, Bundle> = {
     ambientOcclusion: 55,
     wetReflections: 70,
   },
-};
+}
 
 export function autoCeiling(p: QualityPreset | undefined): number {
   if (p === "low") return 60
@@ -118,12 +118,9 @@ export function autoCeiling(p: QualityPreset | undefined): number {
 }
 
 export function applyPreset(s: AppSettings, p: QualityPreset): AppSettings {
-  return { ...s, ...BUNDLES[p], qualityPreset: p };
+  return { ...s, ...BUNDLES[p], qualityPreset: p }
 }
 
-// AO is deliberately NOT an auto-quality step. It is a user-facing look
-// setting; silently stepping it to 0 made the image change on its own (and
-// tearing down the AO pass mid-frame caused black-frame flicker).
 type StepKey = "shadowQuality" | "vegetation"
 
 export type AutoState = Pick<AppSettings, "renderScale" | StepKey>
@@ -193,7 +190,10 @@ export class AutoQuality {
       if (s.renderScale > AutoQuality.MIN_SCALE) {
         this.lastChange = m.now
         return {
-          renderScale: Math.max(AutoQuality.MIN_SCALE, s.renderScale - SCALE_STEP),
+          renderScale: Math.max(
+            AutoQuality.MIN_SCALE,
+            s.renderScale - SCALE_STEP,
+          ),
         }
       }
       if (++this.overAtFloor < 3) return null

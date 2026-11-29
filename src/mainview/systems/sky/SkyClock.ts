@@ -42,7 +42,14 @@ export interface SkyState {
   weatherLabel: string
 }
 
-type Regime = "clear" | "partly" | "overcast" | "drizzle" | "rain" | "heavy" | "storm"
+type Regime =
+  | "clear"
+  | "partly"
+  | "overcast"
+  | "drizzle"
+  | "rain"
+  | "heavy"
+  | "storm"
 
 interface RegimeSpec {
   cloud: number
@@ -56,39 +63,118 @@ interface RegimeSpec {
 
 const REGIMES: Record<Regime, RegimeSpec> = {
   clear: {
-    cloud: 0.04, rain: 0, storm: 0, min: 120, max: 420, label: "Clear",
-    next: [["partly", 0.55], ["overcast", 0.15], ["drizzle", 0.1], ["rain", 0.1], ["storm", 0.1]],
+    cloud: 0.04,
+    rain: 0,
+    storm: 0,
+    min: 120,
+    max: 420,
+    label: "Clear",
+    next: [
+      ["partly", 0.55],
+      ["overcast", 0.15],
+      ["drizzle", 0.1],
+      ["rain", 0.1],
+      ["storm", 0.1],
+    ],
   },
   partly: {
-    cloud: 0.32, rain: 0, storm: 0, min: 80, max: 300, label: "Partly cloudy",
-    next: [["clear", 0.35], ["overcast", 0.3], ["drizzle", 0.12], ["rain", 0.13], ["storm", 0.1]],
+    cloud: 0.32,
+    rain: 0,
+    storm: 0,
+    min: 80,
+    max: 300,
+    label: "Partly cloudy",
+    next: [
+      ["clear", 0.35],
+      ["overcast", 0.3],
+      ["drizzle", 0.12],
+      ["rain", 0.13],
+      ["storm", 0.1],
+    ],
   },
   overcast: {
-    cloud: 0.68, rain: 0, storm: 0, min: 60, max: 180, label: "Overcast",
-    next: [["partly", 0.25], ["clear", 0.1], ["drizzle", 0.25], ["rain", 0.25], ["storm", 0.15]],
+    cloud: 0.68,
+    rain: 0,
+    storm: 0,
+    min: 60,
+    max: 180,
+    label: "Overcast",
+    next: [
+      ["partly", 0.25],
+      ["clear", 0.1],
+      ["drizzle", 0.25],
+      ["rain", 0.25],
+      ["storm", 0.15],
+    ],
   },
   drizzle: {
-    cloud: 0.8, rain: 0.22, storm: 0, min: 60, max: 150, label: "Drizzle",
-    next: [["overcast", 0.3], ["rain", 0.3], ["partly", 0.2], ["clear", 0.1], ["heavy", 0.1]],
+    cloud: 0.8,
+    rain: 0.22,
+    storm: 0,
+    min: 60,
+    max: 150,
+    label: "Drizzle",
+    next: [
+      ["overcast", 0.3],
+      ["rain", 0.3],
+      ["partly", 0.2],
+      ["clear", 0.1],
+      ["heavy", 0.1],
+    ],
   },
   rain: {
-    cloud: 0.92, rain: 0.55, storm: 0, min: 90, max: 240, label: "Rain",
-    next: [["drizzle", 0.25], ["heavy", 0.25], ["overcast", 0.25], ["storm", 0.15], ["partly", 0.1]],
+    cloud: 0.92,
+    rain: 0.55,
+    storm: 0,
+    min: 90,
+    max: 240,
+    label: "Rain",
+    next: [
+      ["drizzle", 0.25],
+      ["heavy", 0.25],
+      ["overcast", 0.25],
+      ["storm", 0.15],
+      ["partly", 0.1],
+    ],
   },
   heavy: {
-    cloud: 1, rain: 0.85, storm: 0, min: 60, max: 150, label: "Heavy rain",
-    next: [["rain", 0.35], ["storm", 0.3], ["drizzle", 0.15], ["overcast", 0.2]],
+    cloud: 1,
+    rain: 0.85,
+    storm: 0,
+    min: 60,
+    max: 150,
+    label: "Heavy rain",
+    next: [
+      ["rain", 0.35],
+      ["storm", 0.3],
+      ["drizzle", 0.15],
+      ["overcast", 0.2],
+    ],
   },
   storm: {
-    cloud: 1, rain: 1, storm: 1, min: 60, max: 150, label: "Thunderstorm",
-    next: [["heavy", 0.3], ["rain", 0.4], ["drizzle", 0.15], ["overcast", 0.15]],
+    cloud: 1,
+    rain: 1,
+    storm: 1,
+    min: 60,
+    max: 150,
+    label: "Thunderstorm",
+    next: [
+      ["heavy", 0.3],
+      ["rain", 0.4],
+      ["drizzle", 0.15],
+      ["overcast", 0.15],
+    ],
   },
 }
 
 const REGIME_IDS = Object.keys(REGIMES) as Regime[]
 const START_WEIGHTS: [Regime, number][] = [
-  ["clear", 0.4], ["partly", 0.25], ["overcast", 0.12],
-  ["drizzle", 0.08], ["rain", 0.1], ["storm", 0.05],
+  ["clear", 0.4],
+  ["partly", 0.25],
+  ["overcast", 0.12],
+  ["drizzle", 0.08],
+  ["rain", 0.1],
+  ["storm", 0.05],
 ]
 
 const FREQ_WET: Record<WeatherFrequency, number> = {
@@ -123,7 +209,13 @@ function smooth(a: number, b: number, x: number): number {
   return t * t * (3 - 2 * t)
 }
 
-function slew(cur: number, target: number, up: number, down: number, dt: number) {
+function slew(
+  cur: number,
+  target: number,
+  up: number,
+  down: number,
+  dt: number,
+) {
   const r = target > cur ? up : down
   const d = target - cur
   const step = r * dt
@@ -161,7 +253,7 @@ export function clearPresetAt(hour: number): TimeOfDayPreset {
   const arcLen = sunUp ? SUN_SET - SUN_RISE : 24 - (SUN_SET - SUN_RISE)
   const arcT = sunUp
     ? (h - SUN_RISE) / arcLen
-    : (((h - SUN_SET + 24) % 24)) / arcLen
+    : ((h - SUN_SET + 24) % 24) / arcLen
   const ang = arcT * Math.PI
   const edge = Math.min(arcT, 1 - arcT) * arcLen
   const fade = 0.08 + 0.92 * smooth(0, 0.8, edge)
@@ -178,8 +270,7 @@ export function clearPresetAt(hour: number): TimeOfDayPreset {
     sunIntensity: base.sunIntensity * fade,
     moon: !sunUp,
     sunColor: base.sunColor,
-    starAlpha:
-      0.95 * (1 - smooth(5.0, 6.8, h) + smooth(18.8, 20.6, h)),
+    starAlpha: 0.95 * (1 - smooth(5.0, 6.8, h) + smooth(18.8, 20.6, h)),
   }
 }
 
@@ -205,7 +296,12 @@ export function skyPresetAt(
   return p
 }
 
-export function daylightAt(hour: number, cloud: number, rain: number, storm: number) {
+export function daylightAt(
+  hour: number,
+  cloud: number,
+  rain: number,
+  storm: number,
+) {
   const e = Math.sin((Math.PI * (hour - 6)) / 12)
   const sun = smooth(0.02, 0.3, Math.max(0, e))
   return sun * Math.max(0, 1 - 0.55 * cloud - 0.3 * rain - 0.2 * storm)
@@ -262,7 +358,7 @@ export class SkyClock {
   }
 
   setHour(h: number) {
-    this.minutes = ((((h * 60) % 1440) + 1440) % 1440)
+    this.minutes = (((h * 60) % 1440) + 1440) % 1440
     this.state = this.compute()
     this.publish()
   }
@@ -298,7 +394,8 @@ export class SkyClock {
   private duration(r: Regime): number {
     const s = REGIMES[r]
     const d = s.min + this.rand() * (s.max - s.min)
-    const wet = r === "clear" || r === "partly" ? 1 / FREQ_WET[this.cfg.frequency] : 1
+    const wet =
+      r === "clear" || r === "partly" ? 1 / FREQ_WET[this.cfg.frequency] : 1
     return d * wet
   }
 
@@ -315,7 +412,11 @@ export class SkyClock {
     this.regimeLeft = this.duration(this.regime)
   }
 
-  private forcedTarget(): { cloud: number; rain: number; storm: number } | null {
+  private forcedTarget(): {
+    cloud: number
+    rain: number
+    storm: number
+  } | null {
     if (this.cfg.weatherLive) return null
     const w: SkyWeather = weatherOf(this.cfg.fixed)
     if (w === "clear") return { cloud: 0, rain: 0, storm: 0 }
@@ -337,7 +438,8 @@ export class SkyClock {
     }
     const tgt = forced ?? REGIMES[this.regime]
     this.cloud = slew(this.cloud, tgt.cloud, 1 / 50, 1 / 70, dt)
-    const rainTarget = this.cloud > tgt.cloud * 0.5 || tgt.rain === 0 ? tgt.rain : 0
+    const rainTarget =
+      this.cloud > tgt.cloud * 0.5 || tgt.rain === 0 ? tgt.rain : 0
     this.rainBase = slew(this.rainBase, rainTarget, 1 / 28, 1 / 45, dt)
     this.storm = slew(this.storm, tgt.storm, 1 / 22, 1 / 40, dt)
 
@@ -347,10 +449,17 @@ export class SkyClock {
           (Math.sin(this.t * 0.11 + this.phases[0]) * 0.6 +
             Math.sin(this.t * 0.043 + this.phases[1]) * 0.4)
         : 0
-    const rain = this.rainBase < 0.02 ? 0 : Math.min(1, this.rainBase * (1 + gust))
+    const rain =
+      this.rainBase < 0.02 ? 0 : Math.min(1, this.rainBase * (1 + gust))
 
     if (rain > 0.02) {
-      this.wet = slew(this.wet, Math.min(1, 0.35 + rain * 0.8), rain / 18, 0, dt)
+      this.wet = slew(
+        this.wet,
+        Math.min(1, 0.35 + rain * 0.8),
+        rain / 18,
+        0,
+        dt,
+      )
     } else {
       this.wet = slew(this.wet, 0, 0, (1 - this.cloud * 0.5) / 150, dt)
     }
@@ -396,12 +505,12 @@ export class SkyClock {
               weather: fixedTarget.weather,
             }
           : {
-            ...preset,
-            rain,
-            lightning: this.storm > 0.35,
-            isLowLight: this.lamps,
-            weather: this.surfaceOf(),
-          }
+              ...preset,
+              rain,
+              lightning: this.storm > 0.35,
+              isLowLight: this.lamps,
+              weather: this.surfaceOf(),
+            }
     const light =
       (0.2 + 0.8 * smooth(0, 1, daylight / 0.9)) * (1 - 0.25 * this.cloud)
     return {

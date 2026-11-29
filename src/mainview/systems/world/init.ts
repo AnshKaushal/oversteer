@@ -216,7 +216,13 @@ export async function init(
     }
   }
   addProp("tree", makeTreeGeometries(), propMaterial(), 6.5, 1200)
-  addProp("cloud", makeCloudGeometries(), cloudMaterial(), 14.0, this.NUM_CLOUDS)
+  addProp(
+    "cloud",
+    makeCloudGeometries(),
+    cloudMaterial(),
+    14.0,
+    this.NUM_CLOUDS,
+  )
   addProp("rock", makeRockGeometries(), propMaterial(), 0.8, 150)
 
   this.hills.forEach((h, i) =>

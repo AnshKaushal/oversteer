@@ -41,7 +41,14 @@ export function createJungleRoad(data: IslandData): RoadModel {
     },
     nearestPose(x, z) {
       const h = net.project(x, z, 900)
-      if (!h) return pose(start.x[24], start.z[24], start.y[24], start.tx[24], start.tz[24])
+      if (!h)
+        return pose(
+          start.x[24],
+          start.z[24],
+          start.y[24],
+          start.tx[24],
+          start.tz[24],
+        )
       return pose(h.x, h.z, h.y, h.tx, h.tz)
     },
   }

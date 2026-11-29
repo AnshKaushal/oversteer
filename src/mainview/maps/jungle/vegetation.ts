@@ -34,7 +34,12 @@ export function makePalmGeometry(): THREE.BufferGeometry {
   let x = 0
   let y = 0
   for (let i = 0; i < segs; i++) {
-    const g = new THREE.CylinderGeometry(0.2 - i * 0.02, 0.24 - i * 0.02, 1.7, 5)
+    const g = new THREE.CylinderGeometry(
+      0.2 - i * 0.02,
+      0.24 - i * 0.02,
+      1.7,
+      5,
+    )
     g.translate(0, 0.85, 0)
     g.rotateZ(-0.09)
     g.translate(x, y, 0)
@@ -64,7 +69,12 @@ interface Proto {
 }
 
 interface Cell {
-  meshes: { mesh: THREE.InstancedMesh; total: number; far: THREE.BufferGeometry; hi: THREE.BufferGeometry }[]
+  meshes: {
+    mesh: THREE.InstancedMesh
+    total: number
+    far: THREE.BufferGeometry
+    hi: THREE.BufferGeometry
+  }[]
   cx: number
   cz: number
   radius: number
@@ -101,7 +111,7 @@ export class Vegetation {
       { geo: rocks[1], far: rocks[1], tint: false },
     ]
     this.span = cfg.cellM
-    this.per = Math.ceil(data.hm.half * 2 / cfg.cellM)
+    this.per = Math.ceil((data.hm.half * 2) / cfg.cellM)
     this.blockers = [
       ...data.sites.map((s) => ({ x: s.x, z: s.z, r: s.r * 0.92 })),
       ...structs.footprints,
@@ -157,7 +167,11 @@ export class Vegetation {
         proto = 3
         scale = 0.9 + rng() * 0.5
       } else if (surf === SURF_ROCK) {
-        if (pick > cfg.rockDensity * 16 / cfg.jungleDensity * 0.6 || slope > 1.1) continue
+        if (
+          pick > ((cfg.rockDensity * 16) / cfg.jungleDensity) * 0.6 ||
+          slope > 1.1
+        )
+          continue
         proto = 4
         scale = 1.6 + rng() * 4.5
       } else if (surf === SURF_GRASS) {
@@ -175,13 +189,24 @@ export class Vegetation {
         proto = 2
       }
       if (proto < 0) continue
-      if (proto !== 4) scale *= cfg.scale.min + rng() * (cfg.scale.max - cfg.scale.min)
+      if (proto !== 4)
+        scale *= cfg.scale.min + rng() * (cfg.scale.max - cfg.scale.min)
       e.set((rng() - 0.5) * 0.12, rng() * Math.PI * 2, (rng() - 0.5) * 0.12)
       q.setFromEuler(e)
       const sink = proto === 4 ? -scale * 0.18 : -0.15
-      m4.compose(pv.set(x, h + sink, z), q, sc.set(scale, scale * (0.9 + rng() * 0.35), scale))
+      m4.compose(
+        pv.set(x, h + sink, z),
+        q,
+        sc.set(scale, scale * (0.9 + rng() * 0.35), scale),
+      )
       lists[proto].push(m4.clone())
-      tints[proto].push(new THREE.Color().setHSL(0.26 + (rng() - 0.5) * 0.07, 0.3 + rng() * 0.25, 0.7 + rng() * 0.3))
+      tints[proto].push(
+        new THREE.Color().setHSL(
+          0.26 + (rng() - 0.5) * 0.07,
+          0.3 + rng() * 0.25,
+          0.7 + rng() * 0.3,
+        ),
+      )
       if (h < lo) lo = h
       if (h > hi) hi = h
     }
@@ -245,12 +270,18 @@ export class Vegetation {
       for (let i = ci - r; i <= ci + r; i++) {
         if (i < 0 || j < 0 || i >= this.per || j >= this.per) continue
         if (this.cells.has(this.key(i, j))) continue
-        const d = Math.hypot(-hm.half + (i + 0.5) * this.span - px, -hm.half + (j + 0.5) * this.span - pz)
+        const d = Math.hypot(
+          -hm.half + (i + 0.5) * this.span - px,
+          -hm.half + (j + 0.5) * this.span - pz,
+        )
         if (d < radius + this.span * 0.5) todo.push({ i, j, d })
       }
     todo.sort((a, b) => a.d - b.d)
     for (let n = 0; n < Math.min(todo.length, budget); n++) {
-      this.cells.set(this.key(todo[n].i, todo[n].j), this.realize(todo[n].i, todo[n].j))
+      this.cells.set(
+        this.key(todo[n].i, todo[n].j),
+        this.realize(todo[n].i, todo[n].j),
+      )
     }
   }
 
@@ -280,12 +311,14 @@ export class Vegetation {
 
   stats() {
     let meshes = 0
-    for (const c of this.cells.values()) for (const m of c.meshes) if (m.mesh.visible) meshes++
+    for (const c of this.cells.values())
+      for (const m of c.meshes) if (m.mesh.visible) meshes++
     return { cells: this.cells.size, visible: meshes }
   }
 
   dispose() {
-    for (const c of this.cells.values()) for (const m of c.meshes) m.mesh.dispose()
+    for (const c of this.cells.values())
+      for (const m of c.meshes) m.mesh.dispose()
     this.cells.clear()
     this.mat.dispose()
   }
