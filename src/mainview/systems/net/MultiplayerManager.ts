@@ -1,7 +1,7 @@
 import { setLanRelay } from "../updater"
 import * as THREE from "three"
 import type * as RAPIER from "@dimforge/rapier3d-compat"
-import { joinRoom, selfId } from "@trystero-p2p/torrent"
+import { joinRoom, type Room } from "@trystero-p2p/torrent"
 import type { Vehicle } from "../../physics/vehicle/Vehicle"
 import type { CarTelemetry } from "../../physics/vehicle/Vehicle"
 import type { TireSmoke } from "../TireSmoke"
@@ -62,7 +62,7 @@ export class MultiplayerManager {
   public roomPasswordHashV: string | null = null
   public mode: MultiplayerMode = "p2p"
 
-  room: any = null
+  room: Room | null = null
   lanWs: WebSocket | null = null
   sendStateAction: ((data: Uint8Array) => void) | null = null
   sendEventAction: ((data: NetworkEventPacket) => void) | null = null
@@ -90,8 +90,8 @@ export class MultiplayerManager {
   baseUrl = ""
 
   constructor(name?: string, color?: number) {
-    this.localId = selfId
-    this.localName = name || `Racer-${selfId.slice(0, 4)}`
+    this.localId = newLocalId()
+    this.localName = name || `Racer-${this.localId.slice(0, 4)}`
     this.localColor = color ?? DEFAULT_PLAYER_COLOR
     this.localColorHex = colorHex(this.localColor)
   }
@@ -239,15 +239,30 @@ export class MultiplayerManager {
       `[Multiplayer P2P] Joining room "${roomId}" as ${this.localName} (${this.localId})`,
     )
 
-    this.room = joinRoom(
+    const room = joinRoom(
       {
         appId: "oversteer-racer-v1",
       },
       roomId,
     )
+    this.room = room
 
-    const stateAction = this.room.makeAction("state")
-    const eventAction = this.room.makeAction("event")
+    room
+      .getSelf()
+      .then(({ peerId }) => {
+        if (this.room === room) this.localId = peerId
+      })
+      .catch((e: unknown) => {
+        console.warn("[Multiplayer P2P] Could not resolve own peer id:", e)
+      })
+
+    room.onError((err) => {
+      if (this.room !== room) return
+      console.warn(`[Multiplayer P2P] Room error (${err.code}):`, err.message)
+    })
+
+    const stateAction = room.makeAction<Uint8Array>("state")
+    const eventAction = room.makeAction<NetworkEventPacket>("event")
 
     this.sendStateAction = (pkt: Uint8Array) => {
       stateAction.send(pkt).catch((e: unknown) => {
@@ -260,18 +275,15 @@ export class MultiplayerManager {
       })
     }
 
-    stateAction.onMessage = (data: unknown, { peerId }: { peerId: string }) => {
+    stateAction.onMessage((data, { peerId }) => {
       this.handleBinaryState(data, peerId)
-    }
+    })
 
-    eventAction.onMessage = (
-      evt: NetworkEventPacket,
-      { peerId }: { peerId: string },
-    ) => {
+    eventAction.onMessage((evt, { peerId }) => {
       this.handleNetworkEvent(evt, peerId)
-    }
+    })
 
-    this.room.onPeerJoin = (peerId: string) => {
+    room.onPeerJoin(({ peerId }) => {
       console.log(`[Multiplayer P2P] Peer connected: ${peerId}`)
       if (this.deniedIds.has(peerId)) return
       this.registerPeer(peerId)
@@ -282,12 +294,12 @@ export class MultiplayerManager {
         t: Date.now(),
         payload: this.helloPayload(),
       })
-    }
+    })
 
-    this.room.onPeerLeave = (peerId: string) => {
+    room.onPeerLeave(({ peerId }) => {
       console.log(`[Multiplayer P2P] Peer disconnected: ${peerId}`)
       this.unregisterPeer(peerId)
-    }
+    })
 
     this.sendEvent({
       type: "HELLO",
@@ -508,3 +520,8 @@ export class MultiplayerManager {
   }
 }
 export * from "./manager/types"
+
+function newLocalId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(10))
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")
+}

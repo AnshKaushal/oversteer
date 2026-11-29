@@ -405,7 +405,7 @@ export function usePop<T extends HTMLElement = HTMLDivElement>(
 }
 
 export function useStaggerIn<T extends HTMLElement>(
-  ref: RefObject<T>,
+  ref: RefObject<T | null>,
   selector: string,
   deps: unknown[],
   skip = false,

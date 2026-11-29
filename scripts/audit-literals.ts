@@ -1,4 +1,4 @@
-import ts from "typescript"
+import ts from "@typescript/typescript6"
 import { readdirSync } from "node:fs"
 
 const DIR = process.env.AUDIT_DIR ?? "src/mainview/physics"

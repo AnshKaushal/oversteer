@@ -13,16 +13,19 @@ export default defineConfig({
   build: {
     outDir: "../../dist",
     emptyOutDir: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (!id.includes("node_modules")) return undefined
-          if (id.includes("/three/")) return "three"
-          if (id.includes("rapier3d")) return "rapier"
-          if (id.includes("trystero")) return "net"
-          if (id.includes("gsap") || id.includes("swiper")) return "ui-vendor"
-          if (/\/(react|react-dom|scheduler)\//.test(id)) return "react"
-          return undefined
+        codeSplitting: {
+          groups: [
+            { name: "three", test: /node_modules[\\/](.*[\\/])?three[\\/]/ },
+            { name: "rapier", test: /node_modules[\\/].*rapier3d/ },
+            { name: "net", test: /node_modules[\\/].*trystero/ },
+            { name: "ui-vendor", test: /node_modules[\\/].*(gsap|swiper)/ },
+            {
+              name: "react",
+              test: /node_modules[\\/](.*[\\/])?(react|react-dom|scheduler)[\\/]/,
+            },
+          ],
         },
       },
     },

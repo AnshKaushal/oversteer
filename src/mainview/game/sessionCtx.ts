@@ -24,7 +24,7 @@ import type { CircuitMenuOptions } from "../ui/MapPicker"
 type Ref<T> = MutableRefObject<T>
 
 export interface SessionCtx {
-  mountRef: RefObject<HTMLDivElement>
+  mountRef: RefObject<HTMLDivElement | null>
 
   startedRef: Ref<boolean>
   pausedRef: Ref<boolean>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef, type JSX } from "react"
 import { isPaused } from "../../app/pauseState"
 import type { CarTelemetry } from "../../physics/vehicle/Vehicle"
 import {

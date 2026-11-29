@@ -1,4 +1,4 @@
-import type { SVGProps } from "react"
+import type { JSX, SVGProps } from "react"
 
 export const BLUR_GHOSTS = 5
 const EXPOSURE_S = 0.05
