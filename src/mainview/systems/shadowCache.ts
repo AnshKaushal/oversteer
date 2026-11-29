@@ -29,11 +29,13 @@ export function syncShadowOffset(
   return true
 }
 
-function attached(o: THREE.Object3D): boolean {
+// True only when `o` is visible and lives in this very scene. Cars from a
+// previous session (restart) can still hang off their old, discarded scene.
+function attached(o: THREE.Object3D, scene: THREE.Scene): boolean {
   let p: THREE.Object3D | null = o
   while (p) {
     if (!p.visible) return false
-    if ((p as THREE.Scene).isScene) return true
+    if (p === scene) return true
     p = p.parent
   }
   return false
@@ -51,6 +53,10 @@ export class ShadowCache {
   private readonly roots: THREE.Object3D[] = []
   private readonly saved: THREE.Object3D[] = []
   private readonly noop = () => {}
+  /**
+   * On: static geometry is baked once and cars are re-drawn on top each frame.
+   * Off: the sun's shadow map is rendered normally every frame.
+   */
   enabled = true
 
   constructor() {
@@ -69,9 +75,8 @@ export class ShadowCache {
         dynamicCasters.splice(i, 1)
         continue
       }
-      if (attached(o) && o.parent) this.roots.push(o)
+      if (attached(o, scene) && o.parent) this.roots.push(o)
     }
-    void scene
   }
 
   private syncCacheLight(sun: THREE.DirectionalLight) {
@@ -98,13 +103,20 @@ export class ShadowCache {
 
   private origRender: THREE.WebGLShadowMap["render"] | null = null
   private hooked: THREE.WebGLRenderer | null = null
+  private hook: THREE.WebGLShadowMap["render"] | null = null
 
   install(renderer: THREE.WebGLRenderer) {
-    const sm = renderer.shadowMap
+    const sm = renderer.shadowMap as THREE.WebGLShadowMap & {
+      __cacheBase?: THREE.WebGLShadowMap["render"]
+    }
+    // A previous session's hook may still be installed (restart): always
+    // unwrap to the true renderer method so only one cache ever runs.
+    if (sm.__cacheBase) sm.render = sm.__cacheBase
+    sm.__cacheBase = sm.render
     const orig = sm.render.bind(sm)
     this.origRender = orig
     this.hooked = renderer
-    sm.render = (lights, scene, camera) => {
+    this.hook = sm.render = (lights, scene, camera) => {
       if (this.inside || (!sm.autoUpdate && !sm.needsUpdate)) {
         orig(lights, scene, camera)
         return
@@ -178,10 +190,21 @@ export class ShadowCache {
     if (!cacheMap) return
     sun.shadow.autoUpdate = false
     sun.shadow.matrix.copy(this.cacheLight.shadow.matrix)
+    // Start every frame from an empty map. The dynamic pass below never clears,
+    // so if the depth blit is dropped by a driver (it binds the destination
+    // texture while it is a framebuffer attachment) old car shadows would
+    // accumulate into streaks instead of being replaced.
+    const prevTarget = renderer.getRenderTarget() as THREE.WebGLRenderTarget | null
+    renderer.setRenderTarget(sun.shadow.map as THREE.WebGLRenderTarget)
+    renderer.clear(false, true, false)
+    renderer.setRenderTarget(prevTarget)
     renderer.copyTextureToTexture(
       cacheMap.depthTexture!,
       sun.shadow.map.depthTexture!,
     )
+    // copyTextureToTexture leaves the shadow map bound to a texture unit; drawing
+    // into it next would be a feedback loop that strict drivers (Metal) discard.
+    renderer.state.unbindTexture()
 
     this.collectRoots(scene)
     const realClear = renderer.clear
@@ -208,7 +231,12 @@ export class ShadowCache {
     this.collectRoots(scene)
     const saved = this.saved
     saved.length = 0
-    for (const root of this.roots)
+    const strip: THREE.Object3D[] = []
+    for (const w of dynamicCasters) {
+      const o = w.deref()
+      if (o) strip.push(o)
+    }
+    for (const root of strip)
       root.traverse((o) => {
         if (o.castShadow) {
           saved.push(o)
@@ -225,8 +253,17 @@ export class ShadowCache {
   }
 
   dispose() {
-    if (this.hooked && this.origRender) this.hooked.shadowMap.render = this.origRender
+    if (this.hooked) {
+      const sm = this.hooked.shadowMap as THREE.WebGLShadowMap & {
+        __cacheBase?: THREE.WebGLShadowMap["render"]
+      }
+      if (sm.render === this.hook && sm.__cacheBase) {
+        sm.render = sm.__cacheBase
+        sm.__cacheBase = undefined
+      }
+    }
     this.hooked = null
+    this.hook = null
     if (this.sun) this.sun.shadow.autoUpdate = true
     this.cacheLight.shadow.map?.dispose()
     this.cacheLight.dispose()

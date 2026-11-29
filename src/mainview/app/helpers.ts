@@ -51,33 +51,6 @@ export const _vNpcFront = new THREE.Vector3()
 export const _vNpcTarget = new THREE.Vector3()
 export const _vNpcPos = new THREE.Vector3()
 
-export function perfOverlay(): HTMLPreElement {
-  const old = document.getElementById("perf-overlay")
-  if (old) return old as HTMLPreElement
-  const el = document.createElement("pre")
-  el.id = "perf-overlay"
-  el.style.cssText =
-    "position:fixed;top:8px;left:8px;margin:0;padding:6px 8px;z-index:9999;" +
-    "font:11px/1.35 ui-monospace,monospace;color:#9fe;background:rgba(0,0,0,.6);" +
-    "pointer-events:none;display:none;white-space:pre"
-  document.body.appendChild(el)
-  return el
-}
-
-export function perfGraph(): HTMLCanvasElement {
-  const old = document.getElementById("perf-graph")
-  if (old) return old as HTMLCanvasElement
-  const c = document.createElement("canvas")
-  c.id = "perf-graph"
-  c.width = 240
-  c.height = 48
-  c.style.cssText =
-    "position:fixed;top:8px;left:8px;z-index:9999;pointer-events:none;display:none;" +
-    "background:rgba(0,0,0,.6);margin-top:84px"
-  document.body.appendChild(c)
-  return c
-}
-
 export function shadowRange2(s: AppSettings): number {
   const q = Math.min(100, Math.max(25, s.shadowQuality ?? 100)) / 100
   const r = 40 + 80 * q

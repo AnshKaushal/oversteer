@@ -10,10 +10,7 @@ import { onLoadProgress } from "./systems/loadProgress"
 import { LiveDashboard } from "./ui/LiveHud"
 import { SpeedTimerHud } from "./ui/SpeedTimerHud"
 import { listMaps, getMap, randomSeed, type MapWorld } from "./maps"
-import {
-  type TimeOfDayMode,
-  normalizeMode,
-} from "./constants/timeOfDay"
+import { type TimeOfDayMode, normalizeMode } from "./constants/timeOfDay"
 import { CarVisual } from "./systems/CarVisual"
 import { AirplaneFlyby } from "./systems/AirplaneFlyby"
 import { InputManager } from "./systems/InputManager"
@@ -92,8 +89,7 @@ export default function App() {
       if (e.code === "KeyZ") e.preventDefault()
       if (e.code === "KeyU") setHideUi((h) => !h)
       if (!freeCamRef.current) return
-      if (e.code === "KeyZ")
-        setPhotoFov(photoState.fov + (e.shiftKey ? 2 : -2))
+      if (e.code === "KeyZ") setPhotoFov(photoState.fov + (e.shiftKey ? 2 : -2))
       else if (e.code === "Space") {
         e.preventDefault()
         requestPhoto()
@@ -108,7 +104,11 @@ export default function App() {
     let msgT: ReturnType<typeof setTimeout> | undefined
     const onSaved = (e: Event) => {
       const d = (e as CustomEvent<{ ok: boolean; where: string }>).detail
-      setPhotoMsg(d.ok ? `Photo saved · ${d.where}` : "Could not save the photo. Try again.")
+      setPhotoMsg(
+        d.ok
+          ? `Photo saved · ${d.where}`
+          : "Could not save the photo. Try again.",
+      )
       clearTimeout(msgT)
       msgT = setTimeout(() => setPhotoMsg(null), 3500)
     }
@@ -171,8 +171,8 @@ export default function App() {
   const settingsRef = useRef(settings)
   settingsRef.current = settings
 
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDayMode>(
-    () => normalizeMode(settings.timeOfDay),
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDayMode>(() =>
+    normalizeMode(settings.timeOfDay),
   )
   const timeOfDayRef = useRef<TimeOfDayMode>(timeOfDay)
   timeOfDayRef.current = timeOfDay
@@ -346,12 +346,7 @@ export default function App() {
     if (wait > 0) window.setTimeout(done, wait)
     else done()
   }
-  const cover = (
-    label: string,
-    red: boolean,
-    fn: () => void,
-    minCover = 0,
-  ) => {
+  const cover = (label: string, red: boolean, fn: () => void, minCover = 0) => {
     if (import.meta.env.DEV)
       console.debug(`[cover] "${label}" min=${minCover}ms`, new Error().stack)
     coverFn.current = fn
@@ -428,7 +423,9 @@ export default function App() {
         setNetConnected(!!net.roomId)
       },
       onJoinError: (msg) => {
-        setJoinError(`${msg} Check the room code and your connection, then try again.`)
+        setJoinError(
+          `${msg} Check the room code and your connection, then try again.`,
+        )
         setNetConnected(false)
       },
       onRaceStartSignal: (startTimeMs, distanceM, rivals = 0, mapSpec) => {
@@ -457,17 +454,22 @@ export default function App() {
           seed: Math.floor(startTimeMs),
         }
         lockCanvas()
-        cover("ON THE GRID", true, () => {
-          lastRaceRef.current = next
-          raceSetupRef.current = next
-          startedRef.current = true
-          pausedRef.current = false
-          setStarted(true)
-          setPaused(false)
-          setShowMultiplayerLobby(false)
-          setRace(emptyRace)
-          rebuildSession(0)
-        }, PLAY_COVER_MS)
+        cover(
+          "ON THE GRID",
+          true,
+          () => {
+            lastRaceRef.current = next
+            raceSetupRef.current = next
+            startedRef.current = true
+            pausedRef.current = false
+            setStarted(true)
+            setPaused(false)
+            setShowMultiplayerLobby(false)
+            setRace(emptyRace)
+            rebuildSession(0)
+          },
+          PLAY_COVER_MS,
+        )
       },
     })
   }, [])
@@ -540,31 +542,36 @@ export default function App() {
     if (startingPlayRef.current || startedRef.current) return
     startingPlayRef.current = true
     lockCanvas()
-    cover("FREE ROAM", false, () => {
-      if (!startedRef.current && !loadingRef.current && !error) {
-        startedRef.current = true
-        if (garageApiRef.current?.enterFreeRoam(mapIdRef.current)) {
-          raceSetupRef.current = null
-          pausedRef.current = false
-          setStarted(true)
-          setPaused(false)
-          setLockHint(false)
-          setRace(emptyRace)
-          releaseWipe()
-          return
+    cover(
+      "FREE ROAM",
+      false,
+      () => {
+        if (!startedRef.current && !loadingRef.current && !error) {
+          startedRef.current = true
+          if (garageApiRef.current?.enterFreeRoam(mapIdRef.current)) {
+            raceSetupRef.current = null
+            pausedRef.current = false
+            setStarted(true)
+            setPaused(false)
+            setLockHint(false)
+            setRace(emptyRace)
+            releaseWipe()
+            return
+          }
+          startedRef.current = false
         }
-        startedRef.current = false
-      }
-      rerollTrack()
-      raceSetupRef.current = null
-      startedRef.current = true
-      pausedRef.current = false
-      setStarted(true)
-      setPaused(false)
-      setLockHint(false)
-      setRace(emptyRace)
-      rebuildSession(0)
-    }, PLAY_COVER_MS)
+        rerollTrack()
+        raceSetupRef.current = null
+        startedRef.current = true
+        pausedRef.current = false
+        setStarted(true)
+        setPaused(false)
+        setLockHint(false)
+        setRace(emptyRace)
+        rebuildSession(0)
+      },
+      PLAY_COVER_MS,
+    )
   }
 
   const racePendingRef = useRef(false)
@@ -821,13 +828,13 @@ export default function App() {
       <SpeedLines ref={speedLinesRef} />
       {showNetDiag && <NetDiagPanel />}
       {freeCam && started && !paused && !race.finished && (
-        <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 border border-white/20 bg-black/70 px-4 py-1.5 text-[12px] tracking-wide text-white backdrop-blur">
+        <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 border border-white/20 bg-black/70 px-4 py-1.5 text-md tracking-wide text-white backdrop-blur">
           FREE CAMERA · WASD move · mouse look · Q/E up/down · Shift sprint ·
           wheel / Z FOV ({Math.round(fov)}°) · Space photo · U hide UI · F exit
         </div>
       )}
       {airplaneCam && started && !paused && !race.finished && (
-        <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 border border-white/20 bg-black/70 px-4 py-1.5 text-[12px] tracking-wide text-white backdrop-blur">
+        <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 border border-white/20 bg-black/70 px-4 py-1.5 text-md tracking-wide text-white backdrop-blur">
           AIRPLANE SEAT · mouse look · Z to exit
         </div>
       )}
@@ -837,7 +844,7 @@ export default function App() {
       {photoMsg && (
         <div
           role="status"
-          className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 bg-[#0a0a0a] px-4 py-2 text-[12px] font-bold uppercase tracking-[0.1em] text-[#efefef]"
+          className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 bg-[#0a0a0a] px-4 py-2 text-md font-bold uppercase tracking-[0.1em] text-[#efefef]"
         >
           {photoMsg}
         </div>
@@ -888,7 +895,7 @@ export default function App() {
         !race.finished &&
         lockHint && (
           <Screen open from={{ autoAlpha: 0 }} to={{ duration: 0.3 }}>
-            <div className="pointer-events-none absolute bottom-32 left-1/2 -translate-x-1/2 border border-white/15 bg-black/70 px-5 py-2 text-[12px] tracking-wide text-gray-200 backdrop-blur">
+            <div className="pointer-events-none absolute bottom-32 left-1/2 -translate-x-1/2 border border-white/15 bg-black/70 px-5 py-2 text-md tracking-wide text-gray-200 backdrop-blur">
               Click anywhere to get the mouse back
             </div>
           </Screen>

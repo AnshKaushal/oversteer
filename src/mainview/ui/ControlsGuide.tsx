@@ -138,7 +138,7 @@ export function ControlsGuide({ className = "" }: { className?: string }) {
       <div
         role="tablist"
         aria-label="Controller type"
-        className="mb-4 flex gap-[3px]"
+        className="mb-4 flex w-fit overflow-hidden rounded-lg border border-[#efefef]/15"
       >
         {(["keyboard", "gamepad"] as const).map((d) => (
           <button
@@ -146,10 +146,10 @@ export function ControlsGuide({ className = "" }: { className?: string }) {
             role="tab"
             aria-selected={device === d}
             onClick={() => setPick(d)}
-            className={`px-4 py-2 text-[12px] font-bold uppercase tracking-[0.16em] outline-none transition-colors focus-visible:bg-[#efefef] focus-visible:text-[#0a0a0a] ${
+            className={`border-l border-[#efefef]/15 px-4 py-2 font-mono text-lg font-medium outline-none transition-colors first:border-l-0 ${
               device === d
-                ? "bg-[#51a7d5] text-[#0a0a0a]"
-                : "bg-[#0a0a0a] text-[#efefef]/70 hover:bg-[#efefef] hover:text-[#0a0a0a]"
+                ? "bg-[#51a7d5] text-[#080a0f]"
+                : "text-[#efefef]/55 hover:text-[#efefef] focus-visible:text-[#efefef]"
             }`}
           >
             {d === "keyboard" ? "Keyboard" : "Gamepad"}
@@ -160,7 +160,7 @@ export function ControlsGuide({ className = "" }: { className?: string }) {
       <div className="grid gap-x-10 gap-y-6 md:grid-cols-2">
         {groups.map((g) => (
           <section key={g.title}>
-            <h3 className="mb-1 text-[11px] font-bold uppercase tracking-[0.3em] text-[#51a7d5]">
+            <h3 className="mb-1 font-mono text-lg font-semibold uppercase tracking-[0.12em] text-[#efefef]/45">
               {g.title}
             </h3>
             <dl>
@@ -169,8 +169,10 @@ export function ControlsGuide({ className = "" }: { className?: string }) {
                   key={r.action}
                   className="flex items-baseline justify-between gap-4 border-b border-[#efefef]/10 py-2"
                 >
-                  <dt className="text-[14px] text-[#efefef]/80">{r.action}</dt>
-                  <dd className="shrink-0 whitespace-pre border border-[#efefef]/30 px-2 py-0.5 text-[12px] font-bold tracking-wider text-[#efefef]">
+                  <dt className="text-lg font-medium text-[#efefef]">
+                    {r.action}
+                  </dt>
+                  <dd className="shrink-0 whitespace-pre rounded-[4px] border border-[#efefef]/20 bg-white/[0.04] px-2 py-0.5 font-mono text-lg font-medium text-[#efefef]">
                     {r.keys}
                   </dd>
                 </div>

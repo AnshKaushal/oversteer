@@ -40,7 +40,7 @@ const WIDTHS = [
   { label: "Wide", value: 18 },
 ]
 
-const heading = "mt-3 text-[12px] font-medium tracking-wide text-[#8b97ab]"
+const heading = "mt-3 text-md font-medium tracking-wide text-[#8b97ab]"
 
 function Choice({
   on,
@@ -83,7 +83,7 @@ export function MapPicker({
   const current = maps.find((m) => m.id === mapId) ?? maps[0]
   return (
     <div className="mt-1 text-left">
-      <div className="text-[12px] font-medium tracking-wide text-[#8b97ab]">
+      <div className="text-md font-medium tracking-wide text-[#8b97ab]">
         Map
       </div>
       <div className="mt-1.5 flex gap-1 border border-white/[0.06] bg-black/30 p-1">
@@ -93,9 +93,7 @@ export function MapPicker({
           </Choice>
         ))}
       </div>
-      <div className="mt-1 text-[12px] text-gray-400">
-        {current?.description}
-      </div>
+      <div className="mt-1 text-md text-gray-400">{current?.description}</div>
 
       {mapId === "circuit" && (
         <>
@@ -171,7 +169,7 @@ export function MapPicker({
               Re-roll
             </button>
           </div>
-          <div className="mt-1 text-[12px] text-gray-400">
+          <div className="mt-1 text-md text-gray-400">
             Seed {circuit.seed}. Vegetation is set in Settings.
           </div>
         </>

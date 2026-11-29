@@ -57,7 +57,11 @@ export function RaceResults({
           from: { autoAlpha: 0, x: -40 },
           to: { duration: 0.7, ease: EASE.soft },
         },
-        { selector: "[data-res-stat]", from: { autoAlpha: 0, y: 16 }, each: 0.07 },
+        {
+          selector: "[data-res-stat]",
+          from: { autoAlpha: 0, y: 16 },
+          each: 0.07,
+        },
         {
           selector: "[data-res-row]",
           from: { autoAlpha: 0, x: 40 },
@@ -75,7 +79,7 @@ export function RaceResults({
         <div className="flex flex-col">
           <div data-res-head>
             <div className="mb-5 h-[6px] w-16 bg-[#51a7d5]" />
-            <div className="text-[12px] font-black uppercase tracking-[0.35em] opacity-70">
+            <div className="text-md font-black uppercase tracking-[0.35em] opacity-70">
               Race finished · {race.total} cars
             </div>
             <div
@@ -156,9 +160,7 @@ export function RaceResults({
                   className="h-3 w-3 shrink-0"
                   style={{ background: row.color }}
                 />
-                <span className="truncate text-[14px] font-bold">
-                  {row.name}
-                </span>
+                <span className="truncate text-lg font-bold">{row.name}</span>
                 {row.isPlayer && (
                   <span className="bg-[#0a0a0a] px-1.5 py-0.5 text-[10px] font-black text-[#efefef]">
                     YOU

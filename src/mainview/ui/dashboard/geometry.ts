@@ -19,8 +19,7 @@ export const N_END = R_TICK - 2
 export const NEEDLE_HALF_BASE = 7
 export const NEEDLE_HALF_TIP = 0.6
 
-export const SANS =
-  '"Host Grotesk Variable", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'
+export const SANS = '"Barlow Condensed", sans-serif'
 
 export const BLUE = "#5fb4ff"
 export const AMBER = "#ffb020"

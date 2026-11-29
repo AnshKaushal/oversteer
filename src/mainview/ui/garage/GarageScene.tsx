@@ -79,7 +79,7 @@ function Surface({
   const node = (
     <div
       ref={ref}
-      className={`absolute top-0 left-0 origin-top-left overflow-hidden text-white ${
+      className={`absolute top-0 left-0 origin-top-left no-scrollbar overflow-x-hidden overflow-y-auto overscroll-contain text-white ${
         focused || id === "paint"
           ? "pointer-events-auto"
           : "pointer-events-none"
@@ -122,7 +122,7 @@ function Pill({
       style={{ visibility: "hidden" }}
     >
       <span
-        className={`absolute inset-0 border backdrop-blur-md transition-all duration-200 ${
+        className={`absolute inset-0 rounded-lg border backdrop-blur-md transition-all duration-200 ${
           hot
             ? "scale-110 border-white/70 bg-white/25"
             : "border-white/35 bg-black/35"
@@ -130,15 +130,15 @@ function Pill({
       />
       <span
         className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 transition-all duration-200 ${
-          hot ? "h-4 w-4 bg-white" : "h-3 w-3"
+          hot ? "h-4 w-4 rounded-[3px] bg-white" : "h-3 w-3 rounded-[3px]"
         }`}
         style={hot ? undefined : { background: ACCENT }}
       />
       <span
-        className={`absolute top-1/2 left-full ml-3 -translate-y-1/2 border px-4 py-1.5 text-[13px] font-semibold whitespace-nowrap backdrop-blur-md transition-all duration-200 group-data-[side=left]:right-full group-data-[side=left]:left-auto group-data-[side=left]:mr-3 group-data-[side=left]:ml-0 ${
+        className={`absolute top-1/2 left-full ml-3 -translate-y-1/2 rounded-lg border px-4 py-1 text-[17px] font-bold uppercase tracking-[0.06em] whitespace-nowrap backdrop-blur-md transition-all duration-200 group-data-[side=left]:right-full group-data-[side=left]:left-auto group-data-[side=left]:mr-3 group-data-[side=left]:ml-0 ${
           hot
-            ? "translate-x-1 border-transparent text-white group-data-[side=left]:-translate-x-1"
-            : "border-white/15 bg-black/45 text-gray-100"
+            ? "translate-x-1 border-transparent text-[#080a0f] group-data-[side=left]:-translate-x-1"
+            : "border-white/20 bg-black/45 text-white"
         }`}
         style={hot ? { background: accentFill } : undefined}
       >
@@ -149,9 +149,9 @@ function Pill({
 }
 
 const hudBtn =
-  "pointer-events-auto relative z-[90] flex items-center gap-2 border border-white/15 bg-black/45 px-4 py-2 text-[13px] font-semibold text-gray-100 backdrop-blur-md transition hover:bg-white/15 hover:text-white active:scale-95"
+  "pointer-events-auto relative z-[90] flex items-center gap-2 rounded-lg border border-white/20 bg-black/45 px-4 py-1.5 text-[16px] font-semibold uppercase tracking-[0.04em] text-white backdrop-blur-md transition hover:border-[#51a7d5] hover:text-[#51a7d5] active:scale-95"
 const arrowBtn =
-  "pointer-events-auto absolute z-[90] top-1/2 -translate-y-1/2 border border-white/15 bg-black/45 p-3 text-white backdrop-blur-md transition-colors hover:bg-[#51a7d5] active:scale-95"
+  "pointer-events-auto absolute z-[90] top-1/2 -translate-y-1/2 rounded-xl border border-white/20 bg-black/45 p-3 text-white backdrop-blur-md transition-colors hover:border-[#51a7d5] hover:bg-[#51a7d5] hover:text-[#080a0f] active:scale-95"
 
 export function GarageScene(p: GarageSceneProps) {
   const focus = useFocus()
@@ -198,6 +198,10 @@ export function GarageScene(p: GarageSceneProps) {
       exit={{ duration: 0.26, ease: EASE.in }}
     >
       <style>{`[data-pad-focus]{outline:2px solid #51a7d5;outline-offset:3px}`}</style>
+      <span className="pointer-events-none absolute top-5 left-5 z-[90] h-5 w-5 border-t-2 border-l-2 border-white/30 md:top-8 md:left-8" />
+      <span className="pointer-events-none absolute top-5 right-5 z-[90] h-5 w-5 border-t-2 border-r-2 border-white/30 md:top-8 md:right-8" />
+      <span className="pointer-events-none absolute bottom-5 left-5 z-[90] h-5 w-5 border-b-2 border-l-2 border-white/30 md:bottom-8 md:left-8" />
+      <span className="pointer-events-none absolute right-5 bottom-5 z-[90] h-5 w-5 border-r-2 border-b-2 border-white/30 md:right-8 md:bottom-8" />
       <Surface id="paint" focused={focus === "paint"}>
         <BoardHeader title="Color" />
         <div
@@ -256,7 +260,7 @@ export function GarageScene(p: GarageSceneProps) {
         >
           <ChevronLeft size={14} />
           Garage
-          <span className="text-gray-500">/</span>
+          <span className="text-white/35">/</span>
           <span style={{ color: ACCENT }}>{focusDef.label}</span>
         </button>
       )}
@@ -283,14 +287,14 @@ export function GarageScene(p: GarageSceneProps) {
       )}
       <div className="pointer-events-none absolute bottom-4 left-1/2 z-[90] flex -translate-x-1/2 flex-col items-center gap-2">
         {!focus && (
-          <div className="flex items-center gap-3 border border-white/15 bg-black/45 py-1.5 pr-5 pl-2 backdrop-blur-md">
+          <div className="flex items-center gap-3 rounded-xl border border-white/20 bg-black/45 py-1.5 pr-5 pl-1.5 backdrop-blur-md">
             <span
-              className="px-3 py-1 text-[12px] font-semibold text-white tabular-nums"
+              className="rounded-lg px-3 py-0.5 text-[18px] font-extrabold text-[#080a0f] tabular-nums"
               style={{ background: accentFill }}
             >
               {idx + 1} / {p.cars.length}
             </span>
-            <span className="text-[14px] text-white font-semibold">
+            <span className="text-[24px] font-extrabold tracking-[0.04em] text-white uppercase italic">
               {car?.name}
             </span>
           </div>

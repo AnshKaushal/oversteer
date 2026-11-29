@@ -44,7 +44,7 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T | null> {
 
 const UPDATE_HTML = `<!doctype html>
 <html><head><meta charset="utf-8"><style>
-  html,body{margin:0;height:100%;background:#0b0d12;color:#e8eaf0;font-family:-apple-system,"Segoe UI",sans-serif}
+  html,body{margin:0;height:100%;background:#0b0d12;color:#e8eaf0;font-family:"Barlow Condensed","Arial Narrow",sans-serif}
   body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
   img{width:72px;height:72px;border-radius:16px}
   h1{margin:0;font-size:22px;letter-spacing:.2em;font-weight:800}

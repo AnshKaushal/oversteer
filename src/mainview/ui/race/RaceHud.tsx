@@ -23,7 +23,10 @@ export function RaceHud({ race }: { race: RaceSnapshot }) {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[6px] bg-[#0a0a0a]">
         <div
           className="absolute inset-y-0 left-0"
-          style={{ width: `${frac(me?.progressM ?? 0) * 100}%`, background: BLUE }}
+          style={{
+            width: `${frac(me?.progressM ?? 0) * 100}%`,
+            background: BLUE,
+          }}
         />
         {race.standings
           .filter((s) => !s.isPlayer)
@@ -99,7 +102,7 @@ export function RaceHud({ race }: { race: RaceSnapshot }) {
           >
             {race.countdown}
           </div>
-          <div className="bg-[#efefef] px-3 py-1 text-[12px] font-black uppercase tracking-[0.2em] text-[#0a0a0a]">
+          <div className="bg-[#efefef] px-3 py-1 text-md font-black uppercase tracking-[0.2em] text-[#0a0a0a]">
             Hold W + S to arm launch
           </div>
         </div>

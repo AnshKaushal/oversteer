@@ -33,9 +33,11 @@ export function WorldTab({ settings, onUpdateSettings }: TabProps) {
   const set = (patch: Partial<typeof settings>) =>
     onUpdateSettings({ ...settings, ...patch })
   const mode = normalizeMode(settings.timeOfDay)
+  const live = settings.timeLive !== false
+  const weatherLive = settings.weatherLive !== false
   return (
     <>
-      <Section title="Atmosphere">
+      <Section title="Time and weather">
         <Choice
           label="Time of day"
           options={[
@@ -45,7 +47,7 @@ export function WorldTab({ settings, onUpdateSettings }: TabProps) {
               label: DAY_PHASE_LABELS[m],
             })),
           ]}
-          value={settings.timeLive !== false ? "live" : phaseOf(mode)}
+          value={live ? "live" : phaseOf(mode)}
           onChange={(p) =>
             p === "live"
               ? set({ timeLive: true })
@@ -64,7 +66,7 @@ export function WorldTab({ settings, onUpdateSettings }: TabProps) {
               label: SKY_WEATHER_LABELS[w],
             })),
           ]}
-          value={settings.weatherLive !== false ? "live" : weatherOf(mode)}
+          value={weatherLive ? "live" : weatherOf(mode)}
           onChange={(w) =>
             w === "live"
               ? set({ weatherLive: true })
@@ -80,51 +82,60 @@ export function WorldTab({ settings, onUpdateSettings }: TabProps) {
           value={settings.fog ?? "normal"}
           onChange={(f) => set({ fog: f })}
         />
-      </Section>
-
-      <Section title="Live world">
-        <Choice
-          label="Clock speed"
-          hint="Game minutes per real second. Default is 1x (a full day lasts 24 minutes)."
-          options={CLOCK_SPEEDS.map((c) => ({ id: c.v, label: c.label }))}
-          value={settings.clockSpeed ?? 1}
-          onChange={(v) => set({ clockSpeed: v })}
-        />
-        <Choice
-          label="Weather changes"
-          options={[
-            { id: "calm", label: "Rare" },
-            { id: "normal", label: "Normal" },
-            { id: "wild", label: "Frequent" },
-          ]}
-          value={settings.weatherFrequency ?? "normal"}
-          onChange={(v) => set({ weatherFrequency: v })}
-        />
         <Toggle
           label="Clock on screen"
           checked={settings.clockHud !== false}
           onChange={(v) => set({ clockHud: v })}
         />
-        <Choice
-          label="Set time"
-          hint="Jumps the live clock."
-          options={START_TIMES.map((t) => ({ id: t.h, label: t.label }))}
-          value={-1 as number}
-          onChange={(h) => {
-            skyClock.setHour(h)
-            set({})
-          }}
-        />
       </Section>
+
+      {(live || weatherLive) && (
+        <Section title="Live world">
+          {live && (
+            <Choice
+              label="Clock speed"
+              hint="Game minutes per real second. Default is 1x (a full day lasts 24 minutes)."
+              options={CLOCK_SPEEDS.map((c) => ({ id: c.v, label: c.label }))}
+              value={settings.clockSpeed ?? 1}
+              onChange={(v) => set({ clockSpeed: v })}
+            />
+          )}
+          {live && (
+            <Choice
+              label="Jump to"
+              hint="Moves the live clock to this time."
+              options={START_TIMES.map((t) => ({ id: t.h, label: t.label }))}
+              value={-1 as number}
+              onChange={(h) => {
+                skyClock.setHour(h)
+                set({})
+              }}
+            />
+          )}
+          {weatherLive && (
+            <Choice
+              label="Weather changes"
+              hint="How often live weather shifts."
+              options={[
+                { id: "calm", label: "Rare" },
+                { id: "normal", label: "Normal" },
+                { id: "wild", label: "Frequent" },
+              ]}
+              value={settings.weatherFrequency ?? "normal"}
+              onChange={(v) => set({ weatherFrequency: v })}
+            />
+          )}
+        </Section>
+      )}
 
       <Section title="Street lights">
         <Toggle
-          label="Show"
+          label="Show street lights"
           checked={settings.streetLights !== false}
           onChange={(v) => set({ streetLights: v })}
         />
         <Toggle
-          label="Light"
+          label="Switch on at night"
           checked={settings.streetLightsOn !== false}
           onChange={(v) => set({ streetLightsOn: v })}
         />

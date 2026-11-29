@@ -72,16 +72,14 @@ export function RaceLiveBoard({
               }`}
               style={{ top: i * BOARD_ROW_H, height: BOARD_ROW_H - 4 }}
             >
-              <span
-                className="w-4 text-[12px] font-black tabular-nums"
-              >
+              <span className="w-4 text-md font-black tabular-nums">
                 {i + 1}
               </span>
               <span
                 className="h-2.5 w-2.5 shrink-0"
                 style={{ background: s.color }}
               />
-              <span className="flex-1 truncate text-[12px] font-bold">
+              <span className="flex-1 truncate text-md font-bold">
                 {s.name}
               </span>
               <span className="text-[11px] font-bold tabular-nums opacity-70">

@@ -66,13 +66,7 @@ function Graph({
           stroke="#fff"
           strokeOpacity=".05"
         />
-        <text
-          x={x(r)}
-          y={H - 6}
-          fontSize="9"
-          textAnchor="middle"
-          fill={MUTED}
-        >
+        <text x={x(r)} y={H - 6} fontSize="12" textAnchor="middle" fill={MUTED}>
           {r / 1000}k
         </text>
       </g>,
@@ -94,13 +88,13 @@ function Graph({
         <text
           x={L - 5}
           y={yHp(hv) + 3}
-          fontSize="9"
+          fontSize="12"
           textAnchor="end"
           fill={POWER}
         >
           {Math.round(hv)}
         </text>
-        <text x={W - 33} y={yNm(nv) + 3} fontSize="9" fill={MUTED}>
+        <text x={W - 33} y={yNm(nv) + 3} fontSize="12" fill={MUTED}>
           {Math.round(nv)}
         </text>
       </g>,
@@ -110,10 +104,10 @@ function Graph({
     <svg viewBox={`0 0 ${W} ${H}`} className="h-full w-full">
       {xt}
       {yt}
-      <text x={L - 5} y="8" fontSize="9" textAnchor="end" fill={POWER}>
+      <text x={L - 5} y="8" fontSize="12" textAnchor="end" fill={POWER}>
         hp
       </text>
-      <text x={W - 33} y="8" fontSize="9" fill={MUTED}>
+      <text x={W - 33} y="8" fontSize="12" fill={MUTED}>
         Nm
       </text>
       {prev && prev.length > 1 && (
@@ -126,7 +120,8 @@ function Graph({
         <g fill="none" strokeWidth="2.4" strokeLinejoin="round">
           <path
             d={`${hpPath(curve)} L${x(curve[curve.length - 1].rpm).toFixed(1)},${H - B} L${x(curve[0].rpm).toFixed(1)},${H - B} Z`}
-            fill={POWER} fillOpacity=".12"
+            fill={POWER}
+            fillOpacity=".12"
             stroke="none"
           />
           <path d={nmPath(curve)} stroke={TORQUE} strokeOpacity=".9" />
@@ -165,20 +160,20 @@ function Big({
   color?: string
 }) {
   return (
-    <div className="bg-black/25 px-3.5 py-2.5">
-      <div className="text-[12px] font-medium text-[#8b97ab]">{label}</div>
+    <div className="rounded-lg border border-white/10 bg-white/[0.04] px-3.5 py-2">
+      <div className="text-lg font-semibold uppercase tracking-[0.12em] text-white/45">
+        {label}
+      </div>
       <div className="flex items-baseline gap-1.5">
         <span
-          className="text-[30px] leading-tight font-semibold tabular-nums"
+          className="text-[40px] leading-tight font-extrabold tabular-nums"
           style={{ color }}
         >
           {value}
         </span>
-        <span className="text-[12px] font-medium text-[#8b97ab]">{unit}</span>
+        <span className="text-[16px] font-semibold text-white/45">{unit}</span>
       </div>
-      {sub && (
-        <div className="text-[11px] tabular-nums text-[#697488]">{sub}</div>
-      )}
+      {sub && <div className="text-lg tabular-nums text-white/35">{sub}</div>}
     </div>
   )
 }
@@ -277,14 +272,14 @@ export function DynoHud({ carName }: { carName: string }) {
   const prevHp = peakOf(s.prev, "hp")
   const prevNm = peakOf(s.prev, "nm")
   const pill =
-    "inline-flex items-center justify-center gap-2 px-4 py-2 text-[13px] font-semibold transition disabled:opacity-40"
-  const ghost = `${pill} border border-white/10 bg-white/[0.06] text-gray-100 hover:bg-white/[0.12]`
+    "inline-flex items-center justify-center gap-2 rounded-lg px-4 py-1.5 text-[16px] font-bold uppercase tracking-[0.04em] transition disabled:opacity-40"
+  const ghost = `${pill} border border-white/20 text-white hover:border-[#51a7d5] hover:text-[#51a7d5]`
   const step =
-    "flex h-8 w-8 items-center justify-center text-gray-100 transition hover:bg-white/[0.12] disabled:opacity-30"
+    "flex h-8 w-8 items-center justify-center rounded-md text-white transition hover:bg-white/[0.12] disabled:opacity-30"
   return (
     <div
       ref={ref}
-      className="pointer-events-auto absolute bottom-10 left-1/2 z-[95] w-[min(1180px,94vw)] border border-white/10 p-5 text-white shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+      className="pointer-events-auto absolute bottom-10 left-1/2 z-[95] w-[min(1180px,94vw)] rounded-2xl border border-white/15 p-5 text-white shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl"
       style={{
         animation: "dynoIn .5s .7s both cubic-bezier(.2,.8,.2,1)",
         background: "rgba(10,10,10,0.94)",
@@ -292,11 +287,11 @@ export function DynoHud({ carName }: { carName: string }) {
     >
       <style>{css}</style>
       <div className="flex items-center justify-between">
-        <div className="text-[24px] leading-none font-semibold tracking-tight">
+        <div className="text-[34px] leading-none font-black uppercase tracking-[0.04em]">
           {carName}
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 border border-white/[0.06] bg-black/30 p-1">
+          <div className="flex items-center gap-1 rounded-lg border border-white/10 p-[3px]">
             <button
               aria-label="Lower gear"
               disabled={pulling || s.gear <= 1}
@@ -305,7 +300,7 @@ export function DynoHud({ carName }: { carName: string }) {
             >
               <Minus size={14} />
             </button>
-            <span className="w-8 text-center text-[15px] font-semibold tabular-nums">
+            <span className="w-8 text-center text-[19px] font-bold tabular-nums">
               {s.gear}
             </span>
             <button
@@ -322,8 +317,8 @@ export function DynoHud({ carName }: { carName: string }) {
             onClick={() => dyno.toggleAuto()}
             className={`${pill} border text-white transition ${
               s.auto
-                ? "border-transparent"
-                : "border-white/10 bg-white/[0.06] text-gray-300 hover:bg-white/[0.12]"
+                ? "border-transparent text-[#080a0f]"
+                : "border-white/20 text-white/70 hover:border-[#51a7d5] hover:text-[#51a7d5]"
             }`}
             style={s.auto ? { background: accentFill } : undefined}
           >

@@ -20,16 +20,7 @@ import type { CarDefinition } from "../../data/schema"
 import { useTuning } from "../../data/tuning"
 import { tunedStats } from "../../data/tuningFx"
 import type { GarageSceneProps } from "./GarageScene"
-import {
-  BoardHeader,
-  Label,
-  MOD,
-  Readout,
-  Seg,
-  Token,
-  accentFill,
-  glass,
-} from "./kit"
+import { BoardHeader, Label, MOD, Readout, Seg, Token, glass } from "./kit"
 
 export function SpecsBoard({ car }: { car: CarDefinition }) {
   const tuning = useTuning(car.id)
@@ -43,7 +34,7 @@ export function SpecsBoard({ car }: { car: CarDefinition }) {
         flag={
           modified && (
             <span
-              className="ml-1 px-2 py-0.5 text-[10.5px] font-semibold text-black"
+              className="ml-1 rounded-md px-2 py-0.5 text-lg font-extrabold tracking-[0.08em] text-[#080a0f] uppercase"
               style={{ background: MOD }}
             >
               Tuned
@@ -95,7 +86,7 @@ export function SpecsBoard({ car }: { car: CarDefinition }) {
         ].map((t) => (
           <span
             key={t}
-            className="border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-[12px] font-medium text-gray-300"
+            className="rounded-lg border border-white/10 bg-white/[0.05] px-3 py-0.5 text-[16px] font-semibold uppercase tracking-[0.06em] text-white/70"
           >
             {t}
           </span>
@@ -140,7 +131,7 @@ export function RaceBoard(p: GarageSceneProps) {
             <div>
               <Label>
                 Free-roam traffic
-                <span className="ml-2 text-[#697488]">
+                <span className="ml-2 normal-case tracking-normal text-white/35">
                   {p.traffic === "off"
                     ? "Empty roads"
                     : `${trafficCountFor(p.traffic)} cruisers`}
@@ -223,12 +214,11 @@ function Action({
   return (
     <button
       onClick={onClick}
-      className={`group flex w-full items-center justify-between px-5 py-[18px] text-left text-[18px] font-semibold transition-all active:scale-[0.98] ${
+      className={`group flex w-full items-center justify-between rounded-2xl border-2 px-6 py-5 text-left text-[34px] font-extrabold uppercase italic leading-none transition-all duration-300 active:scale-[0.98] hover:-translate-y-1 hover:border-[#51a7d5] hover:bg-[#51a7d5] hover:text-[#080a0f] ${
         primary
-          ? "text-white hover:brightness-110"
-          : `${glass} text-gray-100 hover:bg-white/[0.09]`
+          ? "border-[#51a7d5] bg-[#51a7d5] text-[#080a0f] hover:bg-[#7cc4ea]"
+          : "border-white/20 bg-white/[0.05] text-white"
       }`}
-      style={primary ? { background: accentFill } : undefined}
     >
       {children}
       <span className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
@@ -244,7 +234,11 @@ export function DriveBoard(p: GarageSceneProps) {
       <BoardHeader title="Drive" />
       <div className="mt-5 flex flex-1 flex-col justify-center gap-3">
         {p.racesEnabled && (
-          <Action primary onClick={p.onStartRace} icon={<ArrowUpRight size={22} />}>
+          <Action
+            primary
+            onClick={p.onStartRace}
+            icon={<ArrowUpRight size={22} />}
+          >
             Start race
           </Action>
         )}

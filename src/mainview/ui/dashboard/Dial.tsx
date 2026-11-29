@@ -165,7 +165,7 @@ export function Dial({
         y={Y(34)}
         textAnchor="middle"
         fontSize={kind === "rpm" ? 40 : 32}
-        fontWeight={700}
+        fontWeight={900}
         fill="#ffffff"
         fontFamily={SANS}
         style={{
@@ -220,7 +220,7 @@ export function Dial({
                 y="-2"
                 textAnchor="middle"
                 fontSize="9"
-                fontWeight={700}
+                fontWeight={900}
                 fill={BLUE}
                 fontFamily={SANS}
               />

@@ -25,7 +25,7 @@ export function LapHud({ lap }: { lap: LapSnapshot }) {
           {lap.running ? fmt(lap.currentS) : "Cross the line"}
         </span>
       </div>
-      <div className="mt-1 flex justify-between text-[12px] tabular-nums text-gray-300">
+      <div className="mt-1 flex justify-between text-md tabular-nums text-gray-300">
         <span>LAST {fmt(lap.lastS)}</span>
         <span className="text-[#51a7d5]">BEST {fmt(lap.bestS)}</span>
       </div>

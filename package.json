@@ -4,7 +4,7 @@
   "description": "Electrobun app with React, Tailwind CSS, and Vite HMR",
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
-    "@fontsource-variable/host-grotesk": "^5.3.0",
+    "@fontsource/barlow-condensed": "^5.3.0",
     "@trystero-p2p/torrent": "^0.26.0",
     "gsap": "^3.15.0",
     "lucide-react": "^1.57.0",

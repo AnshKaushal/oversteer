@@ -156,7 +156,6 @@ export async function spawnField(env: SpawnEnv) {
         paintMatch: rivalDef.paintMatch,
         tailLampMeshes: rivalDef.tailLampMeshes,
         paintTexture: rivalDef.paintTexture,
-        headBeams: true,
       })
     } catch (e) {
       console.warn("rival model failed", e)

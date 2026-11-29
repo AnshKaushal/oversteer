@@ -393,7 +393,7 @@ function makeNumberTexture(text: string): THREE.CanvasTexture {
   g.fillStyle = "#ececec"
   g.textAlign = "center"
   g.textBaseline = "middle"
-  g.font = "bold 192px Arial"
+  g.font = "bold 192px 'Barlow Condensed', 'Arial Narrow', sans-serif"
   g.fillText(text.padStart(2, "0"), 128, 128)
   const t = new THREE.CanvasTexture(c)
   t.anisotropy = 4

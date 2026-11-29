@@ -11,8 +11,14 @@ import {
 } from "../../systems/quality"
 import { moveToDisplay } from "../../systems/updater"
 import { currentDisplayId, useDisplays } from "../DisplayPicker"
-import { Choice, Section, Slider, Toggle } from "./controls"
-import { ResolutionCarousel } from "./ResolutionCarousel"
+import {
+  Choice,
+  Dropdown,
+  PresetCards,
+  Section,
+  Slider,
+  Toggle,
+} from "./controls"
 import type { TabProps } from "./types"
 import { useViewport } from "./useViewport"
 
@@ -37,6 +43,14 @@ export function GraphicsTab({ settings, onUpdateSettings }: TabProps) {
   const set = (patch: Partial<typeof settings>) =>
     onUpdateSettings({ ...settings, ...patch })
   const aa = settings.antiAliasing ?? "smaa"
+  const resolutionIdx = Math.max(
+    0,
+    presets.findIndex(
+      (p) =>
+        p.id === settings.resolution ||
+        (p.height !== null && settings.resolution === `${p.height}p`),
+    ),
+  )
 
   return (
     <>
@@ -48,7 +62,7 @@ export function GraphicsTab({ settings, onUpdateSettings }: TabProps) {
           <div className="text-[10px] font-bold uppercase tracking-[0.3em] text-white/40">
             Render target
           </div>
-          <div className="text-[28px] font-extrabold italic leading-tight tabular-nums text-white">
+          <div className="font-disp text-[32px] font-extrabold italic leading-tight tabular-nums text-white">
             {currentDims.label}
             {settings.renderScale < 100 && (
               <span className="ml-3 text-[13px] font-bold not-italic text-amber-300">
@@ -58,7 +72,7 @@ export function GraphicsTab({ settings, onUpdateSettings }: TabProps) {
           </div>
         </div>
         <div
-          className={`text-[12px] font-semibold ${
+          className={`text-md font-semibold ${
             reductionPct > 0 ? "text-emerald-400" : "text-white/40"
           }`}
         >
@@ -67,6 +81,12 @@ export function GraphicsTab({ settings, onUpdateSettings }: TabProps) {
             : "Full native load"}
         </div>
       </div>
+
+      <PresetCards
+        options={[...QUALITY_PRESETS]}
+        value={settings.qualityPreset ?? QUALITY_PRESETS[0]}
+        onChange={(p) => onUpdateSettings(applyPreset(settings, p))}
+      />
 
       <Section title="Display">
         {displays.length > 1 && (
@@ -83,11 +103,17 @@ export function GraphicsTab({ settings, onUpdateSettings }: TabProps) {
             }}
           />
         )}
-        <ResolutionCarousel
-          presets={presets}
-          selectedId={settings.resolution}
-          viewport={viewport}
-          onSelect={(id: ResolutionId) => set({ resolution: id })}
+        <Dropdown
+          label="Resolution"
+          hint={`Display ${viewport.w} × ${viewport.h}`}
+          options={presets.map((p) => ({
+            id: p.id as ResolutionId,
+            label: `${p.name} · ${p.badge}`,
+          }))}
+          value={
+            (presets[resolutionIdx]?.id ?? settings.resolution) as ResolutionId
+          }
+          onChange={(id) => set({ resolution: id })}
         />
         <Choice
           label="Upscaler"
@@ -120,12 +146,6 @@ export function GraphicsTab({ settings, onUpdateSettings }: TabProps) {
       </Section>
 
       <Section title="Quality">
-        <Choice
-          label="Preset"
-          options={QUALITY_PRESETS.map((p) => ({ id: p, label: p }))}
-          value={settings.qualityPreset ?? QUALITY_PRESETS[0]}
-          onChange={(p) => onUpdateSettings(applyPreset(settings, p))}
-        />
         <Choice
           label="Anti-aliasing"
           options={AA_MODES.map((m) => ({ id: m.id, label: m.label }))}

@@ -83,7 +83,7 @@ export function PaintPicker({
               }}
               title={p.name === "Stock" ? "Stock GLB paint" : p.name}
               aria-label={p.name}
-              className={`flex h-9 w-9 items-center justify-center border-2 transition active:scale-95 ${
+              className={`flex h-9 w-9 items-center justify-center rounded-lg border-2 transition active:scale-95 ${
                 active
                   ? "border-white"
                   : "border-white/20 hover:border-white/50"
@@ -111,7 +111,7 @@ export function PaintPicker({
           aria-label="Custom color"
           aria-expanded={open}
           data-paint-pop
-          className={`flex h-9 w-9 items-center justify-center border-2 border-dashed transition active:scale-95 ${
+          className={`flex h-9 w-9 items-center justify-center rounded-lg border-2 border-dashed transition active:scale-95 ${
             open || isCustom || draft !== null
               ? "border-white"
               : "border-white/40 hover:border-white/70"
@@ -137,14 +137,14 @@ export function PaintPicker({
               transformOrigin: pos.above ? "50% 100%" : "50% 0%",
             }}
           >
-            <div className="border border-white/15 bg-[#0b0e14]/95 p-3 shadow-[0_20px_60px_rgba(0,0,0,0.7)] backdrop-blur-md">
+            <div className="rounded-xl border border-white/15 bg-[#0a0a0a]/95 p-3 shadow-[0_20px_60px_rgba(0,0,0,0.7)] backdrop-blur-md">
               <HexColorPicker color={shown} onChange={setDraft} />
               <div className="mt-2 flex items-center gap-2">
                 <div
                   className="h-6 w-6 shrink-0 border border-white/25"
                   style={{ background: shown }}
                 />
-                <div className="font-mono text-[12px] text-gray-200">
+                <div className="text-[15px] font-semibold text-white">
                   {shown.toUpperCase()}
                 </div>
               </div>

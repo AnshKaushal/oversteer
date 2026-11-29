@@ -1,15 +1,15 @@
-import { useRef, useState, type ReactNode } from "react";
-import { useMenuGamepadNav } from "./useMenuGamepadNav";
-import { colorHex } from "../systems/carTint";
+import { useRef, useState, type ReactNode } from "react"
+import { useMenuGamepadNav } from "./useMenuGamepadNav"
+import { colorHex } from "../systems/carTint"
 import {
   MULTIPLAYER_AI_COUNTS,
   RACE_DISTANCES_KM,
   TRAFFIC_OPTIONS,
   trafficCountFor,
   type TrafficLevel,
-} from "../systems/RaceTypes";
-import type { PeerPlayer } from "../systems/net/types";
-import { EASE, Screen, useStaggerIn } from "./anim";
+} from "../systems/RaceTypes"
+import type { PeerPlayer } from "../systems/net/types"
+import { EASE, Screen, useStaggerIn } from "./anim"
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,30 +19,30 @@ import {
   Dices,
   Lock,
   Zap,
-} from "lucide-react";
+} from "lucide-react"
 
-export type MultiplayerMode = "p2p" | "lan";
+export type MultiplayerMode = "p2p" | "lan"
 
 const INPUT =
-  "w-full border-2 border-[#efefef]/40 bg-transparent px-4 py-3 text-[15px] font-bold text-[#efefef] placeholder:font-medium placeholder:text-[#efefef]/35 focus:border-[#51a7d5] focus:outline-none";
+  "w-full border-2 border-[#efefef]/40 bg-transparent px-4 py-3 text-[15px] font-bold text-[#efefef] placeholder:font-medium placeholder:text-[#efefef]/35 focus:border-[#51a7d5] focus:outline-none"
 const BTN =
-  "inline-flex w-full items-center justify-between gap-3 px-5 py-3.5 text-[15px] font-extrabold uppercase tracking-tight transition-colors";
-const PRIMARY = `${BTN} bg-[#51a7d5] text-[#0a0a0a] hover:bg-[#efefef]`;
-const GHOST = `${BTN} border-2 border-[#efefef]/40 text-[#efefef] hover:border-[#efefef] hover:bg-[#efefef] hover:text-[#0a0a0a]`;
+  "inline-flex w-full items-center justify-between gap-3 px-5 py-3.5 text-[15px] font-extrabold uppercase tracking-tight transition-colors"
+const PRIMARY = `${BTN} bg-[#51a7d5] text-[#0a0a0a] hover:bg-[#efefef]`
+const GHOST = `${BTN} border-2 border-[#efefef]/40 text-[#efefef] hover:border-[#efefef] hover:bg-[#efefef] hover:text-[#0a0a0a]`
 
 function Label({
   children,
   right,
 }: {
-  children: ReactNode;
-  right?: ReactNode;
+  children: ReactNode
+  right?: ReactNode
 }) {
   return (
     <div className="mb-2 flex items-center justify-between text-[11px] font-black uppercase tracking-[0.25em] text-[#51a7d5]">
       <span>{children}</span>
       {right && <span className="text-[#efefef]/60">{right}</span>}
     </div>
-  );
+  )
 }
 
 function Seg<T extends string | number>({
@@ -50,9 +50,9 @@ function Seg<T extends string | number>({
   options,
   onChange,
 }: {
-  value: T;
-  options: { id: T; label: ReactNode }[];
-  onChange: (v: T) => void;
+  value: T
+  options: { id: T; label: ReactNode }[]
+  onChange: (v: T) => void
 }) {
   return (
     <div className="flex gap-[3px]">
@@ -71,42 +71,38 @@ function Seg<T extends string | number>({
         </button>
       ))}
     </div>
-  );
+  )
 }
 
 interface MultiplayerLobbyProps {
-  open: boolean;
-  playerName: string;
-  carColor: number;
-  roomId: string;
-  isConnected: boolean;
-  peers: PeerPlayer[];
-  joinError?: string | null;
-  initialMode?: MultiplayerMode;
-  onUpdateProfile: (name: string, color: number) => void;
-  onJoinRoom: (
-    target: string,
-    mode: MultiplayerMode,
-    password?: string,
-  ) => void;
-  onLeaveRoom: () => void;
-  onStartMultiplayerRace: (distanceKm: number, aiCount: number) => void;
-  onStartFreeDrive: () => void;
-  mapPicker?: ReactNode;
-  lapMode?: boolean;
-  traffic: TrafficLevel;
-  onTraffic: (level: TrafficLevel) => void;
-  onBack: () => void;
+  open: boolean
+  playerName: string
+  carColor: number
+  roomId: string
+  isConnected: boolean
+  peers: PeerPlayer[]
+  joinError?: string | null
+  initialMode?: MultiplayerMode
+  onUpdateProfile: (name: string, color: number) => void
+  onJoinRoom: (target: string, mode: MultiplayerMode, password?: string) => void
+  onLeaveRoom: () => void
+  onStartMultiplayerRace: (distanceKm: number, aiCount: number) => void
+  onStartFreeDrive: () => void
+  mapPicker?: ReactNode
+  lapMode?: boolean
+  traffic: TrafficLevel
+  onTraffic: (level: TrafficLevel) => void
+  onBack: () => void
 }
 
 function generateRoomCode(): string {
-  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
   const pick = (n: number) =>
     Array.from(
       { length: n },
       () => chars[(Math.random() * chars.length) | 0],
-    ).join("");
-  return `${pick(4)}-${pick(4)}`;
+    ).join("")
+  return `${pick(4)}-${pick(4)}`
 }
 
 export function MultiplayerLobby({
@@ -129,62 +125,62 @@ export function MultiplayerLobby({
   onTraffic,
   onBack,
 }: MultiplayerLobbyProps) {
-  const [netMode, setNetMode] = useState<MultiplayerMode>(initialMode);
-  const [nameInput, setNameInput] = useState(playerName);
+  const [netMode, setNetMode] = useState<MultiplayerMode>(initialMode)
+  const [nameInput, setNameInput] = useState(playerName)
   const [p2pRoomInput, setP2pRoomInput] = useState(
     initialMode === "p2p" && roomId ? roomId : "",
-  );
-  const [passwordInput, setPasswordInput] = useState("");
+  )
+  const [passwordInput, setPasswordInput] = useState("")
   const [lanAddressInput, setLanAddressInput] = useState(
     initialMode === "lan" && roomId ? roomId : "localhost:9876",
-  );
-  const [distanceKm, setDistanceKm] = useState<number>(5);
+  )
+  const [distanceKm, setDistanceKm] = useState<number>(5)
   const [aiCount, setAiCount] =
-    useState<(typeof MULTIPLAYER_AI_COUNTS)[number]>(0);
-  const [copied, setCopied] = useState(false);
-  const gridRef = useRef<HTMLDivElement>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-  useMenuGamepadNav(open, rootRef, onBack);
+    useState<(typeof MULTIPLAYER_AI_COUNTS)[number]>(0)
+  const [copied, setCopied] = useState(false)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  useMenuGamepadNav(open, rootRef, onBack)
   useStaggerIn(
     gridRef,
     "[data-lobby-in], [data-lobby-row]",
     [isConnected, peers.length],
     !isConnected,
-  );
+  )
 
   const normalizeP2PCode = (raw: string) =>
-    raw.trim().toUpperCase().replace(/\s+/g, "");
+    raw.trim().toUpperCase().replace(/\s+/g, "")
 
   const handleCreateRoom = () => {
-    const code = generateRoomCode();
-    onUpdateProfile(nameInput.trim() || playerName, carColor);
-    setP2pRoomInput(code);
-    onJoinRoom(code, "p2p", passwordInput.trim() || undefined);
-  };
+    const code = generateRoomCode()
+    onUpdateProfile(nameInput.trim() || playerName, carColor)
+    setP2pRoomInput(code)
+    onJoinRoom(code, "p2p", passwordInput.trim() || undefined)
+  }
 
   const handleCopyCode = async () => {
     try {
-      await navigator.clipboard.writeText(roomId);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
+      await navigator.clipboard.writeText(roomId)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
     } catch {}
-  };
+  }
 
   const handleJoin = (e: React.FormEvent) => {
-    e.preventDefault();
-    onUpdateProfile(nameInput.trim() || playerName, carColor);
+    e.preventDefault()
+    onUpdateProfile(nameInput.trim() || playerName, carColor)
     if (netMode === "p2p") {
-      const code = normalizeP2PCode(p2pRoomInput);
-      if (!code) return;
-      setP2pRoomInput(code);
-      onJoinRoom(code, "p2p", passwordInput.trim() || undefined);
+      const code = normalizeP2PCode(p2pRoomInput)
+      if (!code) return
+      setP2pRoomInput(code)
+      onJoinRoom(code, "p2p", passwordInput.trim() || undefined)
     } else {
-      if (!lanAddressInput.trim()) return;
-      onJoinRoom(lanAddressInput.trim(), "lan");
+      if (!lanAddressInput.trim()) return
+      onJoinRoom(lanAddressInput.trim(), "lan")
     }
-  };
+  }
 
-  const stop = (e: React.KeyboardEvent) => e.stopPropagation();
+  const stop = (e: React.KeyboardEvent) => e.stopPropagation()
   const rows = [
     {
       id: "you",
@@ -194,7 +190,7 @@ export function MultiplayerLobby({
       isYou: true,
     },
     ...peers.map((p) => ({ ...p, isYou: false })),
-  ];
+  ]
 
   return (
     <Screen
@@ -232,7 +228,7 @@ export function MultiplayerLobby({
             >
               Multiplayer
             </h1>
-            <div className="mt-4 inline-flex border-2 border-[#efefef]/40 px-3 py-1.5 text-[12px] font-black uppercase tracking-[0.2em]">
+            <div className="mt-4 inline-flex border-2 border-[#efefef]/40 px-3 py-1.5 text-md font-black uppercase tracking-[0.2em]">
               {isConnected
                 ? `${netMode === "p2p" ? "Internet P2P" : "LAN direct"} · ${peers.length + 1} player${peers.length === 0 ? "" : "s"}`
                 : "Not connected"}
@@ -279,8 +275,8 @@ export function MultiplayerLobby({
                     type="text"
                     value={nameInput}
                     onChange={(e) => {
-                      setNameInput(e.target.value);
-                      onUpdateProfile(e.target.value, carColor);
+                      setNameInput(e.target.value)
+                      onUpdateProfile(e.target.value, carColor)
                     }}
                     onKeyDown={stop}
                     onKeyUp={stop}
@@ -354,8 +350,8 @@ export function MultiplayerLobby({
                           value={passwordInput}
                           onChange={(e) => setPasswordInput(e.target.value)}
                           onKeyDown={(e) => {
-                            e.stopPropagation();
-                            if (e.key === "Enter") handleJoin(e);
+                            e.stopPropagation()
+                            if (e.key === "Enter") handleJoin(e)
                           }}
                           onKeyUp={stop}
                           maxLength={32}
@@ -378,7 +374,7 @@ export function MultiplayerLobby({
                       Create new room
                       <Lock size={18} strokeWidth={2.5} />
                     </button>
-                    <p className="text-[12px] font-medium leading-relaxed text-[#efefef]/60">
+                    <p className="text-md font-medium leading-relaxed text-[#efefef]/60">
                       Create a room and share the code, or enter a friend&apos;s
                       code to join. A password locks your new room (and gets you
                       into a locked one). Allow ~10s for the WebRTC mesh.
@@ -409,7 +405,7 @@ export function MultiplayerLobby({
                       Connect
                       <ArrowRight size={20} strokeWidth={2.5} />
                     </button>
-                    <p className="text-[12px] font-medium text-[#efefef]/60">
+                    <p className="text-md font-medium text-[#efefef]/60">
                       Zero-latency local connection. Host auto-runs on port
                       9876.
                     </p>
@@ -433,7 +429,7 @@ export function MultiplayerLobby({
                     {netMode === "p2p" && (
                       <button
                         onClick={handleCopyCode}
-                        className="inline-flex shrink-0 items-center gap-2 bg-[#0a0a0a] px-4 py-2.5 text-[12px] font-extrabold uppercase tracking-wider text-[#efefef] transition-colors hover:bg-[#51a7d5] hover:text-[#0a0a0a]"
+                        className="inline-flex shrink-0 items-center gap-2 bg-[#0a0a0a] px-4 py-2.5 text-md font-extrabold uppercase tracking-wider text-[#efefef] transition-colors hover:bg-[#51a7d5] hover:text-[#0a0a0a]"
                       >
                         {copied ? <Check size={15} /> : <Copy size={15} />}
                         {copied ? "Copied" : "Copy"}
@@ -491,7 +487,7 @@ export function MultiplayerLobby({
                           </span>
                         )}
                       </span>
-                      <span className="text-[12px] font-bold tabular-nums opacity-70">
+                      <span className="text-md font-bold tabular-nums opacity-70">
                         {row.isYou
                           ? "0 ms"
                           : row.pingMs > 0
@@ -507,7 +503,11 @@ export function MultiplayerLobby({
 
           {isConnected && (
             <div data-lobby-in className="space-y-[3px]">
-              {mapPicker && <div className="border-2 border-[#efefef]/25 p-4">{mapPicker}</div>}
+              {mapPicker && (
+                <div className="border-2 border-[#efefef]/25 p-4">
+                  {mapPicker}
+                </div>
+              )}
 
               <div className="border-2 border-[#efefef]/25 p-4">
                 <Label>{lapMode ? "Race laps" : "Race distance"}</Label>
@@ -535,7 +535,7 @@ export function MultiplayerLobby({
                     label: n === 0 ? "Off" : n,
                   }))}
                 />
-                <p className="mt-2 text-[12px] font-medium text-[#efefef]/60">
+                <p className="mt-2 text-md font-medium text-[#efefef]/60">
                   {aiCount === 0
                     ? "Humans only: the drivers in this room."
                     : `${aiCount} bot${aiCount === 1 ? "" : "s"} join the grid behind the drivers. Whoever hits Start decides for the room.`}
@@ -552,7 +552,7 @@ export function MultiplayerLobby({
                     label: o.label,
                   }))}
                 />
-                <p className="mt-2 text-[12px] font-medium text-[#efefef]/60">
+                <p className="mt-2 text-md font-medium text-[#efefef]/60">
                   {traffic === "off"
                     ? "Empty roads when free roaming together."
                     : `${trafficCountFor(traffic)} AI cruisers on your road in free roam (local only, not synced).`}
@@ -581,7 +581,7 @@ export function MultiplayerLobby({
         </div>
       </div>
     </Screen>
-  );
+  )
 }
 
-export { MultiplayerHudBadge } from "./MultiplayerHudBadge";
+export { MultiplayerHudBadge } from "./MultiplayerHudBadge"

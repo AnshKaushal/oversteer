@@ -1,4 +1,10 @@
 import { ArrowRight } from "lucide-react"
+import {
+  BTN_DANGER,
+  BTN_PRIMARY,
+  DIALOG_CARD,
+  DIALOG_TITLE,
+} from "../dialogStyle"
 import { EASE, Screen } from "../anim"
 import { useEffect, useRef, useState } from "react"
 import { ControlsGuide } from "../ControlsGuide"
@@ -143,7 +149,7 @@ export function PauseScreen({
                 <span className="flex items-center gap-4">
                   {it.hint && (
                     <span
-                      className={`border px-2 py-0.5 text-[12px] font-bold tracking-widest ${
+                      className={`border px-2 py-0.5 text-md font-bold tracking-widest ${
                         it.primary
                           ? "border-[#0a0a0a]/40 group-hover:border-[#0a0a0a]/40"
                           : "border-[#efefef]/40 group-hover:border-[#0a0a0a]/40"
@@ -167,18 +173,18 @@ export function PauseScreen({
           <div
             role="alertdialog"
             aria-label="Confirm"
-            className="mt-[3px] w-full bg-[#0a0a0a] p-6 md:w-[560px]"
+            className={`mt-[3px] w-full md:w-[560px] ${DIALOG_CARD}`}
           >
-            <p className="text-[18px] font-extrabold uppercase tracking-tight">
+            <p className={DIALOG_TITLE}>
               {confirm === "restart"
                 ? "Restart and lose this race?"
                 : "Leave and lose this race?"}
             </p>
-            <div className="mt-4 grid grid-cols-2 gap-[3px]">
+            <div className="mt-6 grid grid-cols-2 gap-3">
               <button
                 autoFocus
                 onClick={() => setConfirm(null)}
-                className="bg-[#51a7d5] py-3 text-[14px] font-extrabold uppercase tracking-[0.1em] text-[#0a0a0a] outline-none transition-colors hover:bg-[#efefef] focus-visible:bg-[#efefef]"
+                className={BTN_PRIMARY}
               >
                 Keep racing
               </button>
@@ -189,7 +195,7 @@ export function PauseScreen({
                   if (k === "restart") restart()
                   else quitToMenu()
                 }}
-                className="bg-[#efefef] py-3 text-[14px] font-extrabold uppercase tracking-[0.1em] text-[#0a0a0a] outline-none transition-colors hover:bg-[#51a7d5] focus-visible:bg-[#51a7d5]"
+                className={BTN_DANGER}
               >
                 {confirm === "restart" ? "Restart" : "Leave"}
               </button>
@@ -209,7 +215,7 @@ export function PauseScreen({
 
         <div
           data-pause-foot
-          className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 text-[12px] font-bold uppercase tracking-[0.18em]"
+          className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 text-md font-bold uppercase tracking-[0.18em]"
         >
           <span className="bg-[#0a0a0a] px-2.5 py-1 text-[#efefef]">
             {mode}

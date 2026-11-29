@@ -1,15 +1,14 @@
 import * as THREE from "three"
-import { FrameStats, drawFrameGraph } from "../diagnostics/FrameStats"
+import { FrameStats } from "../diagnostics/FrameStats"
+import { createPerfPanel, drawFrameGraph } from "../diagnostics/PerfPanel"
 import { AutoQuality, autoCeiling } from "../systems/quality"
 import { WORLD } from "../data/world"
-import { perfGraph, perfOverlay } from "../app/helpers"
 import type { SessionCtx } from "./sessionCtx"
 
 export function createPerfHud(scene: THREE.Scene, ctx: SessionCtx) {
   const { settingsRef, rendererRef, handleUpdateSettingsRef, startedRef } = ctx
   const stats = new FrameStats(WORLD.statsWindowMs)
-  const statsEl = perfOverlay()
-  const graphEl = perfGraph()
+  const panel = createPerfPanel()
   const autoQ = new AutoQuality()
   let f3Flip = false
   let basicMat = false
@@ -18,13 +17,18 @@ export function createPerfHud(scene: THREE.Scene, ctx: SessionCtx) {
   let overlayAt = 0
   let graphAt = 0
   let objCount = 0
-  let breakdown = ""
+  let meshCount = 0
+  let instCount = 0
+  let casterCount = 0
+  let lightCount = 0
+  let heaviest: { label: string; tris: number }[] = []
   let cpuMax = 0
   let renderMax = 0
   let gpuMax = 0
 
   const onStatsKey = (e: KeyboardEvent) => {
     if (e.code === "F3") f3Flip = !f3Flip
+    if (e.code === "F6") panel.toggleDetail()
     if (e.code === "F4") {
       basicMat = !basicMat
       scene.overrideMaterial = basicMat
@@ -98,8 +102,7 @@ export function createPerfHud(scene: THREE.Scene, ctx: SessionCtx) {
     renderMax = Math.max(renderMax * 0.985, renderT1 - renderT0)
     stats.frame(now, dtMs, steps, stepMs)
     const showStats = shown()
-    statsEl.style.display = showStats ? "block" : "none"
-    graphEl.style.display = showStats ? "block" : "none"
+    panel.show(showStats)
     if (settingsRef.current.autoQuality) {
       const cur = settingsRef.current
       const patch = autoQ.tick(
@@ -113,7 +116,7 @@ export function createPerfHud(scene: THREE.Scene, ctx: SessionCtx) {
     if (showStats) {
       if (now - graphAt > 100) {
         graphAt = now
-        drawFrameGraph(graphEl, stats)
+        drawFrameGraph(panel.canvas, stats)
       }
       if (now - objCountAt > 1000) {
         objCountAt = now
@@ -172,33 +175,39 @@ export function createPerfHud(scene: THREE.Scene, ctx: SessionCtx) {
         })
         objCount = n
         top.sort((a, b) => b.t - a.t)
-        const topTxt = top
-          .slice(0, 5)
-          .map((x) => `${x.label} ${(x.t / 1000).toFixed(0)}k`)
-          .join(" | ")
-        const catTxt = [...cat.entries()]
-          .sort((a, b) => b[1].t - a[1].t)
-          .slice(0, 5)
-          .map(([k, v]) => `${k} ${v.n}m/${(v.t / 1000).toFixed(0)}k`)
-          .join(" | ")
-        breakdown =
-          `by owner: ${catTxt}\n` +
-          `top: ${topTxt}\n` +
-          `${meshes} meshes (${inst} instanced), ${geos.size} geometries, ${mats.size} materials\n${shadowCasters} shadow casters, ${lights} lights, ${(tris / 1000).toFixed(0)}k scene tris`
+        heaviest = top.slice(0, 4).map((x) => ({ label: x.label, tris: x.t }))
+        meshCount = meshes
+        instCount = inst
+        casterCount = shadowCasters
+        lightCount = lights
       }
       const ri = rendererRef.current!.info.render
       if (now - overlayAt > 250) {
         overlayAt = now
-        statsEl.textContent = `${basicMat ? "[F4 basic materials]\n" : ""}${shadowsOff ? "[F5 shadows off]\n" : ""}${stats.text()}\n${ri.calls} draw calls, ${(ri.triangles / 1000).toFixed(0)}k tris, ${objCount} scene objects\n${breakdown}\nlogic max ${cpuMax.toFixed(1)} ms, render submit max ${renderMax.toFixed(1)} ms${gpuMs === null ? "" : `, gpu ${gpuMs.toFixed(1)} ms (max ${gpuMax.toFixed(1)})`}`
-        graphEl.style.marginTop = `${statsEl.offsetHeight + 4}px`
+        panel.set({
+          fps: stats.fps,
+          frameMs: stats.frameMs,
+          low1: stats.low1,
+          calls: ri.calls,
+          tris: ri.triangles,
+          objects: objCount,
+          meshes: meshCount,
+          instanced: instCount,
+          shadowCasters: casterCount,
+          lights: lightCount,
+          logicMs: cpuMax,
+          submitMs: renderMax,
+          gpuMs,
+          heaviest,
+          flags: `${basicMat ? "[F4 basic materials] " : ""}${shadowsOff ? "[F5 shadows off]" : ""}`.trim(),
+        })
       }
     }
   }
 
   const dispose = () => {
     window.removeEventListener("keydown", onStatsKey)
-    statsEl.style.display = "none"
-    graphEl.style.display = "none"
+    panel.el.remove()
   }
 
   return {

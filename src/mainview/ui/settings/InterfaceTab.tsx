@@ -27,9 +27,9 @@ const DASH_STYLES = [
 ]
 
 const FIELD =
-  "w-16 bg-white/10 px-2 py-1.5 text-center text-[14px] font-semibold tabular-nums text-white outline-none transition-colors focus:bg-white/20"
+  "w-16 rounded-lg border border-white/35 bg-transparent px-2 py-1.5 text-center font-mono text-lg font-medium tabular-nums text-white outline-none transition-colors focus:border-[#51a7d5]"
 const MINI =
-  "-skew-x-12 bg-white/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-white/70 outline-none transition-colors hover:bg-white/20 hover:text-white focus-visible:bg-white/20"
+  "rounded-[4px] border border-white/15 px-3 py-1.5 font-mono text-md font-medium text-white/70 outline-none transition-colors hover:border-[#51a7d5] hover:text-white focus-visible:border-[#51a7d5]"
 
 export function InterfaceTab({ settings, onUpdateSettings }: TabProps) {
   const set = (patch: Partial<typeof settings>) =>
@@ -103,7 +103,7 @@ export function InterfaceTab({ settings, onUpdateSettings }: TabProps) {
                   onChange={(e) => setRun(i, { ...r, to: num(e.target.value) })}
                   className={FIELD}
                 />
-                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/40">
+                <span className="text-lg font-semibold uppercase tracking-[0.12em] text-white/40">
                   km/h
                 </span>
                 <button

@@ -1,15 +1,15 @@
 import {
   useEffect,
   useRef,
-  type CSSProperties,
+  useState,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react"
+import { ChevronDown } from "lucide-react"
 
 export const ROW_BASE =
-  "os-row relative px-4 py-3.5 transition-colors hover:bg-white/[0.05] focus-within:bg-white/[0.08] " +
-  "before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:origin-center before:scale-y-0 before:bg-[#51a7d5] before:transition-transform before:duration-200 focus-within:before:scale-y-100"
+  "os-row relative border-b border-white/10 px-2 py-3.5 transition-colors focus-within:bg-white/[0.04]"
 
 export function useStep(
   ref: RefObject<HTMLElement | null>,
@@ -50,10 +50,9 @@ export function Section({
     <section className="mb-7">
       <div
         data-set-row
-        className="mb-1 flex items-center gap-3 px-4 text-[11px] font-bold uppercase tracking-[0.3em] text-[#51a7d5]"
+        className="mb-1 px-2 font-mono text-sm font-semibold uppercase tracking-[0.12em] text-white/45"
       >
         {title}
-        <span className="h-px flex-1 bg-white/10" />
       </div>
       <div className="flex flex-col">{children}</div>
     </section>
@@ -63,11 +62,9 @@ export function Section({
 function Label({ label, hint }: { label: string; hint?: ReactNode }) {
   return (
     <div className="min-w-0 flex-1">
-      <div className="text-[13px] font-semibold uppercase tracking-[0.12em] text-white">
-        {label}
-      </div>
+      <div className="text-lg font-medium text-white">{label}</div>
       {hint && (
-        <p className="mt-1 text-[12px] leading-snug text-white/45">{hint}</p>
+        <p className="mt-0.5 text-md leading-snug text-white/45">{hint}</p>
       )}
     </div>
   )
@@ -117,25 +114,16 @@ export function Toggle({
       className={`${ROW_BASE} flex w-full items-center justify-between gap-4 text-left outline-none`}
     >
       <Label label={label} hint={hint} />
-      <span className="flex shrink-0 items-center gap-3">
+      <span
+        className={`relative h-6 w-[42px] shrink-0 rounded-full transition-colors ${
+          checked ? "bg-[#51a7d5]" : "bg-white/20"
+        }`}
+      >
         <span
-          className={`w-7 text-right text-[12px] font-bold tracking-widest transition-colors ${
-            checked ? "text-[#51a7d5]" : "text-white/35"
+          className={`absolute top-[3px] h-[18px] w-[18px] rounded-full transition-[left] duration-150 ${
+            checked ? "left-[21px] bg-[#080a0f]" : "left-[3px] bg-white"
           }`}
-        >
-          {checked ? "ON" : "OFF"}
-        </span>
-        <span
-          className={`relative h-[18px] w-[44px] -skew-x-12 transition-colors ${
-            checked ? "bg-[#51a7d5]" : "bg-white/15"
-          }`}
-        >
-          <span
-            className={`absolute top-[3px] h-3 w-5 bg-white transition-[left] duration-200 ${
-              checked ? "left-[21px]" : "left-[3px]"
-            }`}
-          />
-        </span>
+        />
       </span>
     </button>
   )
@@ -162,32 +150,66 @@ export function Slider({
   format?: (v: number) => string
   disabled?: boolean
 }) {
-  const p = ((value - min) / (max - min)) * 100
+  const [local, setLocal] = useState(value)
+  const dragging = useRef(false)
+  const timer = useRef<number | null>(null)
+  const latest = useRef(value)
+  const cb = useRef(onChange)
+  cb.current = onChange
+  useEffect(() => {
+    if (!dragging.current) setLocal(value)
+  }, [value])
+  useEffect(
+    () => () => {
+      if (timer.current !== null) window.clearTimeout(timer.current)
+    },
+    [],
+  )
+  const flush = () => {
+    dragging.current = false
+    if (timer.current !== null) {
+      window.clearTimeout(timer.current)
+      timer.current = null
+    }
+    if (latest.current !== value) cb.current(latest.current)
+  }
+  const input = (v: number) => {
+    dragging.current = true
+    latest.current = v
+    setLocal(v)
+    if (timer.current === null)
+      timer.current = window.setTimeout(() => {
+        timer.current = null
+        cb.current(latest.current)
+      }, 80)
+  }
   return (
     <div
       data-set-row
-      className={`${ROW_BASE} flex flex-col gap-3 ${
+      className={`${ROW_BASE} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 ${
         disabled ? "pointer-events-none opacity-40" : ""
       }`}
     >
-      <div className="flex items-start justify-between gap-4">
-        <Label label={label} hint={hint} />
-        <span className="shrink-0 text-[22px] font-extrabold italic leading-none tabular-nums text-white">
-          {format(value)}
-        </span>
+      <Label label={label} hint={hint} />
+      <div className="flex shrink-0 items-center">
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={local}
+          disabled={disabled}
+          aria-label={label}
+          onChange={(e) => input(Number(e.target.value))}
+          onPointerUp={flush}
+          onKeyUp={flush}
+          onBlur={flush}
+          className="w-full accent-[#51a7d5] sm:w-[160px]"
+        />
+        <output className="min-w-[44px] text-right font-mono text-lg font-medium tabular-nums text-white">
+          {format(local)}
+        </output>
       </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        disabled={disabled}
-        aria-label={label}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="os-range"
-        style={{ "--p": `${p}%` } as CSSProperties}
-      />
     </div>
   )
 }
@@ -215,15 +237,10 @@ export function Choice<T extends string | number>({
     if (next && next.id !== value) onChange(next.id)
   }
   useStep(ref, step)
-  const stacked = options.length > 4
   return (
     <div
       data-set-row
-      className={`${ROW_BASE} flex gap-3 ${
-        stacked
-          ? "flex-col"
-          : "flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-      }`}
+      className={`${ROW_BASE} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4`}
     >
       <Label label={label} hint={hint} />
       <div
@@ -233,7 +250,7 @@ export function Choice<T extends string | number>({
         tabIndex={0}
         data-pad-step
         onKeyDown={arrowKeys(step)}
-        className="flex shrink-0 flex-wrap gap-1 outline-none"
+        className="no-scrollbar flex max-w-full shrink-0 overflow-x-auto rounded-lg border border-white/15 outline-none"
       >
         {options.map((o) => {
           const active = o.id === value
@@ -243,16 +260,112 @@ export function Choice<T extends string | number>({
               role="radio"
               aria-checked={active}
               onClick={() => onChange(o.id)}
-              className={`cursor-pointer -skew-x-12 px-4 py-1.5 text-[12px] font-semibold uppercase tracking-[0.1em] transition-colors ${
+              className={`cursor-pointer whitespace-nowrap border-l border-white/15 px-3 py-2 font-mono font-medium transition-colors first:border-l-0 ${
                 active
-                  ? "bg-[#51a7d5] text-[#0b0e14]"
-                  : "bg-white/10 text-white/70 hover:bg-white/20 hover:text-white"
+                  ? "bg-[#51a7d5] text-[#080a0f]"
+                  : "text-white/55 hover:text-white"
               }`}
             >
-              <span className="block skew-x-12">{o.label}</span>
+              {o.label}
             </div>
           )
         })}
+      </div>
+    </div>
+  )
+}
+
+export function Dropdown<T extends string | number>({
+  label,
+  hint,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  hint?: ReactNode
+  options: { id: T; label: string }[]
+  value: T
+  onChange: (next: T) => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    window.addEventListener("pointerdown", close)
+    return () => window.removeEventListener("pointerdown", close)
+  }, [open])
+  const index = Math.max(
+    0,
+    options.findIndex((o) => o.id === value),
+  )
+  const step = (d: -1 | 1) => {
+    const next = options[Math.min(options.length - 1, Math.max(0, index + d))]
+    if (next && next.id !== value) onChange(next.id)
+  }
+  useStep(ref, step)
+  if (options.length === 0) return null
+  return (
+    <div
+      data-set-row
+      className={`${ROW_BASE} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4`}
+    >
+      <Label label={label} hint={hint} />
+      <div ref={ref} data-pad-step className="relative shrink-0">
+        <button
+          type="button"
+          role="combobox"
+          aria-label={label}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault()
+              step(e.key === "ArrowDown" ? 1 : -1)
+            }
+          }}
+          className={`flex w-full items-center justify-between gap-3 rounded-lg border bg-transparent py-2 pl-3 pr-2.5 font-mono text-lg font-medium text-white outline-none transition-colors sm:w-auto ${
+            open
+              ? "border-[#51a7d5]"
+              : "border-white/15 hover:border-white/30 focus-visible:border-[#51a7d5]"
+          }`}
+        >
+          {options[index].label}
+          <ChevronDown
+            size={14}
+            className={`shrink-0 text-white/55 transition-transform ${open ? "rotate-180" : ""}`}
+          />
+        </button>
+        {open && (
+          <div
+            role="listbox"
+            aria-label={label}
+            className="no-scrollbar absolute right-0 top-full z-50 mt-1 max-h-60 min-w-full overflow-y-auto rounded-lg border border-white/15 bg-[#15171a] shadow-xl"
+          >
+            {options.map((o, i) => (
+              <div
+                key={String(o.id)}
+                role="option"
+                aria-selected={i === index}
+                onClick={() => {
+                  onChange(o.id)
+                  setOpen(false)
+                }}
+                className={`cursor-pointer whitespace-nowrap px-3 py-2 font-mono font-medium transition-colors ${
+                  i === index
+                    ? "bg-[#51a7d5] text-[#080a0f]"
+                    : "text-white/70 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                {o.label}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -271,9 +384,58 @@ export function ActionButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      className="-skew-x-12 bg-white/10 px-5 py-2 text-[12px] font-semibold uppercase tracking-[0.1em] text-white outline-none transition-colors hover:bg-white/20 focus-visible:bg-white/20 disabled:opacity-50"
+      className="rounded-lg border border-white/15 px-3 py-1.5 font-mono text-lg font-medium text-white outline-none transition-colors hover:border-[#51a7d5] focus-visible:border-[#51a7d5] disabled:opacity-50"
     >
-      <span className="block skew-x-12">{children}</span>
+      {children}
     </button>
+  )
+}
+
+export function PresetCards<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: T[]
+  value: T
+  onChange: (next: T) => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const index = Math.max(0, options.indexOf(value))
+  const step = (d: -1 | 1) => {
+    const next = options[Math.min(options.length - 1, Math.max(0, index + d))]
+    if (next && next !== value) onChange(next)
+  }
+  useStep(ref, step)
+  return (
+    <div
+      ref={ref}
+      data-set-row
+      data-pad-step
+      role="radiogroup"
+      aria-label="Quality preset"
+      tabIndex={0}
+      onKeyDown={arrowKeys(step)}
+      className="mb-6 grid grid-cols-2 gap-3 px-4 pt-2 outline-none md:grid-cols-4"
+    >
+      {options.map((o) => {
+        const on = o === value
+        return (
+          <div
+            key={o}
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(o)}
+            className={`flex h-[104px] rounded-2xl cursor-pointer items-end border-2 p-3.5 font-disp text-[28px] font-extrabold uppercase italic leading-none transition-all duration-300 ${
+              on
+                ? "-translate-y-1.5 scale-[1.03] border-[#51a7d5] bg-[#51a7d5] text-[#080a0f]"
+                : "border-white/15 bg-white/5 text-white hover:bg-white/10"
+            }`}
+          >
+            {o}
+          </div>
+        )
+      })}
+    </div>
   )
 }

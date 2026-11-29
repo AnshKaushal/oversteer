@@ -402,9 +402,9 @@ export function SingleDialDashboard({
             />
             <text
               x={C}
-              y={C + 46}
+              y={C + 50}
               textAnchor="middle"
-              fontSize="11"
+              fontSize="16"
               fontWeight={600}
               letterSpacing="2"
               fill="#8f99a8"
@@ -416,7 +416,7 @@ export function SingleDialDashboard({
               x={C}
               y={C + 72}
               textAnchor="middle"
-              fontSize="10.5"
+              fontSize="12"
               fontWeight={600}
               letterSpacing="2"
               fill={captionColor}

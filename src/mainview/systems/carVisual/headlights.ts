@@ -5,6 +5,9 @@ import type { CarVisual } from "../CarVisual"
 import { HEADLIGHT_CONE } from "../headlightCutoff"
 import { setLampChannels } from "./lampChannels"
 
+// NPC lamp glow strength relative to the player's car (cheaper bloom/emissive).
+const NPC_GLOW = 0.45
+
 function makeBeams(
   spacing: number,
   y: number,
@@ -360,13 +363,14 @@ export function setPower(this: CarVisual, p: number) {
 export function applyLamps(this: CarVisual) {
   const lit = this.headlightsOn && this.power > 0.02
   const p = this.power
+  const dim = this.headlightDim * (this.isPlayerCar ? 1 : NPC_GLOW)
   for (const spot of this.headlightSpots) {
     spot.visible = this.beamsEnabled
     spot.intensity = lit ? 75 * p * (this.isPlayerCar ? 1 : 0.55) : 0
   }
   for (const h of this.headlightMats) {
     h.mat.emissiveIntensity = lit
-      ? Math.max(h.origIntensity * 4, 8.0) * p * this.headlightDim
+      ? Math.max(h.origIntensity * 4, 8.0) * p * dim
       : 0.0
   }
   for (const h of this.loHeadlights) {
@@ -376,7 +380,7 @@ export function applyLamps(this: CarVisual) {
     applyBrakeHeat(l, this.brakeLevel, this.headlightsOn, p)
   }
   for (const ch of this.lampChannels) {
-    setLampChannels(ch, lit, p, this.headlightDim, this.brakeLevel)
+    setLampChannels(ch, lit, p, dim, this.brakeLevel)
   }
 }
 
@@ -394,7 +398,7 @@ export function setBrake(this: CarVisual, level: number) {
       ch,
       this.headlightsOn && this.power > 0.02,
       this.power,
-      this.headlightDim,
+      this.headlightDim * (this.isPlayerCar ? 1 : NPC_GLOW),
       want,
     )
   for (const l of this.brakeLights)

@@ -11,7 +11,7 @@ export function ClockHud({ active }: { active: boolean }) {
   if (!active) return null
   const s = skyClock.state
   return (
-    <div className="pointer-events-none fixed left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-black/45 px-3 py-1 text-[12px] font-bold uppercase tracking-[0.12em] text-white/85 backdrop-blur-sm">
+    <div className="pointer-events-none fixed left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-black/45 px-3 py-1 text-md font-bold uppercase tracking-[0.12em] text-white/85 backdrop-blur-sm">
       {formatClock(s.hour)} · {s.weatherLabel}
     </div>
   )

@@ -13,7 +13,7 @@ const AMBER = "#ffb020"
 const OFF = "#3a4350"
 
 const SANS =
-  '"Host Grotesk Variable", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'
+  '"Barlow Condensed", "Arial Narrow", sans-serif'
 
 function angleFor(frac: number) {
   return -120 + Math.max(0, Math.min(1, frac)) * 240

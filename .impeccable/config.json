@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-11-29T10:00:54.912Z",
+        "reason": "Settings body font is Inter because the user asked the settings screen to match the approved artifact typography, which specifies Inter"
+      }
+    ]
+  }
+}

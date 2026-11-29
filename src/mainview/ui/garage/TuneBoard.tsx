@@ -29,15 +29,7 @@ import {
   useTuning,
 } from "../../data/tuning"
 import { TUNE_PRESETS, tuneEffects } from "../../data/tuningFx"
-import {
-  ACCENT,
-  BoardHeader,
-  Label,
-  MOD,
-  Seg,
-  accentFill,
-  glass,
-} from "./kit"
+import { ACCENT, BoardHeader, Label, MOD, Seg, accentFill, glass } from "./kit"
 
 const mono = "tabular-nums"
 
@@ -187,8 +179,8 @@ const ROWS: {
 const css = `
 .tune-range{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:transparent;margin:0;cursor:pointer;display:block;position:relative;z-index:1}
 .tune-range:focus{outline:none}
-.tune-range::-webkit-slider-runnable-track{height:6px;background:rgba(255,255,255,.1)}
-.tune-range::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;background:#fff;border:0;box-shadow:0 0 0 4px rgba(81,167,213,.35),0 2px 8px rgba(0,0,0,.5);transition:transform .12s,box-shadow .12s}
+.tune-range::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:rgba(255,255,255,.12)}
+.tune-range::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 4px rgba(81,167,213,.35),0 2px 8px rgba(0,0,0,.5);transition:transform .12s,box-shadow .12s}
 .tune-range:hover::-webkit-slider-thumb{transform:scale(1.12)}
 .tune-range[data-pad-focus]{outline:none}
 .tune-range[data-pad-focus]::-webkit-slider-thumb{box-shadow:0 0 0 4px ${ACCENT},0 2px 8px rgba(0,0,0,.5)}
@@ -217,16 +209,19 @@ function Slider({
   return (
     <div>
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-[13px] font-semibold text-gray-100">
+        <div className="flex items-center gap-2 text-[17px] font-semibold text-white">
           <Icon size={14} style={{ color: changed ? MOD : ACCENT }} />
           {row.label}
         </div>
         <span
-          className={`${mono} px-2.5 py-0.5 text-[12px] font-semibold`}
+          className={`${mono} rounded-md px-2.5 py-0.5 text-[15px] font-bold uppercase`}
           style={
             changed
               ? { background: `${MOD}22`, color: MOD }
-              : { background: "rgba(255,255,255,.06)", color: "#8b97ab" }
+              : {
+                  background: "rgba(255,255,255,.06)",
+                  color: "rgba(255,255,255,.45)",
+                }
           }
         >
           {row.fmt ? row.fmt(value) : fmtDelta(value)}
@@ -234,7 +229,7 @@ function Slider({
       </div>
       <div className="relative mt-0.5">
         <span
-          className="pointer-events-none absolute top-[7px] h-[6px]"
+          className="pointer-events-none absolute top-[7px] h-[6px] rounded-[3px]"
           style={{
             left: off(Math.min(frac, stock)),
             right: `calc(100% - ${off(Math.max(frac, stock))})`,
@@ -263,7 +258,7 @@ function Slider({
           style={{ left: `calc(${off(stock)} - 1px)` }}
         />
       </div>
-      <div className="flex justify-between text-[10.5px] text-[#697488]">
+      <div className="flex justify-between text-[13px] text-white/35">
         <span>{row.hint[0]}</span>
         <span>{row.hint[1]}</span>
       </div>
@@ -283,11 +278,11 @@ function Delta({
   digits?: number
 }) {
   if (Math.abs(value) < Math.pow(10, -digits) / 2)
-    return <span className="text-[10px] text-[#5f5f68]">=</span>
+    return <span className="text-[13px] text-white/35">=</span>
   const good = better === "lower" ? value < 0 : value > 0
   return (
     <span
-      className={`${mono} text-[10px] font-bold ${good ? "text-emerald-400" : "text-rose-400"}`}
+      className={`${mono} text-[13px] font-bold ${good ? "text-emerald-400" : "text-rose-400"}`}
     >
       {value > 0 ? "▲" : "▼"} {Math.abs(value).toFixed(digits)}
       {unit}
@@ -307,12 +302,12 @@ function Stat({
   delta: React.ReactNode
 }) {
   return (
-    <div className="bg-black/25 px-3 py-2">
+    <div className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5">
       <Label>{label}</Label>
       <div className="flex items-baseline justify-between">
-        <span className={`${mono} text-[22px] leading-tight font-semibold`}>
+        <span className={`${mono} text-[32px] leading-tight font-extrabold`}>
           {value}
-          <span className="ml-1 text-[12px] font-medium text-[#8b97ab]">
+          <span className="ml-1 text-[16px] font-semibold text-white/45">
             {unit}
           </span>
         </span>
@@ -338,7 +333,7 @@ function Gears({ car, t }: { car: CarSpec; t: Tuning }) {
             key={g.gear}
             className="relative flex flex-1 flex-col items-center justify-end"
           >
-            <span className={`${mono} mb-0.5 text-[9px] text-gray-400`}>
+            <span className={`${mono} mb-0.5 text-md text-white/50`}>
               {Math.round(g.kmhAtRedline)}
             </span>
             <div
@@ -346,10 +341,10 @@ function Gears({ car, t }: { car: CarSpec; t: Tuning }) {
               style={{ height: `${(g.kmhAtRedline / max) * 30}px` }}
             >
               <div
-                className="absolute inset-0"
+                className="absolute inset-0 rounded-t-sm"
                 style={{
                   background: ACCENT,
-                  }}
+                }}
               />
               <div
                 className="absolute inset-x-[-2px] h-px bg-white"
@@ -365,7 +360,7 @@ function Gears({ car, t }: { car: CarSpec; t: Tuning }) {
         {tuned.map((g) => (
           <span
             key={g.gear}
-            className={`${mono} flex-1 pt-0.5 text-center text-[9.5px] text-[#697488]`}
+            className={`${mono} flex-1 pt-0.5 text-center text-md text-white/35`}
           >
             {g.gear}
           </span>
@@ -402,7 +397,11 @@ function Curve({ car }: { car: CarSpec }) {
           strokeDasharray="2 4"
         />
       ))}
-      <path d={`${kw} L${lastX},${H} L0,${H} Z`} fill={ACCENT} fillOpacity=".18" />
+      <path
+        d={`${kw} L${lastX},${H} L0,${H} Z`}
+        fill={ACCENT}
+        fillOpacity=".18"
+      />
       <path d={kw} fill="none" stroke={ACCENT} strokeWidth="1.8" />
       <path
         d={line((p) => p.nm, maxNm)}
@@ -446,7 +445,7 @@ export function TuneBoard({
         flag={
           dirty && (
             <span
-              className="ml-1 px-2 py-0.5 text-[10.5px] font-semibold text-black"
+              className="ml-1 rounded-md px-2 py-0.5 text-lg font-extrabold tracking-[0.08em] text-[#080a0f] uppercase"
               style={{ background: MOD }}
             >
               Modified
@@ -454,15 +453,15 @@ export function TuneBoard({
           )
         }
         right={
-          <div className="flex gap-1 border border-white/[0.06] bg-black/30 p-1">
+          <div className="flex gap-1 rounded-lg border border-white/10 p-[3px]">
             {TUNE_PRESETS.map((p) => (
               <button
                 key={p.id}
                 onClick={() => update({ ...p.t })}
-                className={`px-3.5 py-1.5 text-[12.5px] font-semibold transition-all ${
+                className={`rounded-md px-3.5 py-1 text-[16px] font-bold uppercase tracking-[0.04em] transition-all ${
                   activePreset?.id === p.id
-                    ? "text-white"
-                    : "text-[#8b97ab] hover:bg-white/[0.06] hover:text-white"
+                    ? "text-[#080a0f]"
+                    : "text-white/45 hover:bg-white/[0.06] hover:text-white"
                 }`}
                 style={
                   activePreset?.id === p.id
@@ -478,12 +477,7 @@ export function TuneBoard({
       />
       <div className="mt-4 grid min-h-0 flex-1 grid-cols-[1fr_372px] gap-5">
         <div className="flex flex-col justify-between">
-          <Seg
-            options={TABS}
-            value={tab}
-            onChange={setTab}
-            dots={modTabs}
-          />
+          <Seg options={TABS} value={tab} onChange={setTab} dots={modTabs} />
           {ROWS.filter((r) => r.tab === tab).map((r) => (
             <Slider
               key={r.key}
@@ -543,10 +537,10 @@ export function TuneBoard({
           </div>
           <div className="flex items-center gap-3 px-1">
             <Label>Balance</Label>
-            <div className="relative h-1.5 flex-1 bg-white/10">
+            <div className="relative h-1.5 flex-1 rounded-full bg-white/10">
               <div className="absolute top-[-3px] left-1/2 h-3 w-[2px] bg-white/40" />
               <div
-                className="absolute top-[-4px] h-3.5 w-3.5 bg-white"
+                className="absolute top-[-4px] h-3.5 w-3.5 rounded-full bg-white"
                 style={{
                   left: `calc(${(fx.balance + 1) * 50}% - 7px)`,
                   boxShadow: `0 0 0 4px ${ACCENT}55`,
@@ -554,7 +548,7 @@ export function TuneBoard({
               />
             </div>
             <span
-              className={`${mono} w-[64px] text-right text-[11px] font-semibold text-gray-200`}
+              className={`${mono} w-[80px] text-right text-[15px] font-bold tracking-[0.06em] text-white`}
             >
               {Math.abs(fx.balance) < 0.08
                 ? "NEUTRAL"
@@ -566,14 +560,14 @@ export function TuneBoard({
           <Gears car={car} t={t} />
           <div>
             <Curve car={car} />
-            <div className="mt-0.5 text-[10.5px] text-[#697488]">
+            <div className="mt-0.5 text-[13px] text-white/35">
               <span style={{ color: ACCENT }}>●</span> power ·{" "}
               <span className="text-white/80">○</span> torque · estimates
             </div>
           </div>
           <button
             onClick={onDyno}
-            className="group mt-auto flex items-center justify-between px-4 py-2.5 text-[14px] font-semibold text-white transition-[filter] hover:brightness-110"
+            className="group mt-auto flex items-center justify-between rounded-lg px-4 py-2 text-[18px] font-extrabold uppercase tracking-[0.04em] text-[#080a0f] transition-colors hover:bg-[#7cc4ea]"
             style={{ background: accentFill }}
           >
             Verify on the dyno

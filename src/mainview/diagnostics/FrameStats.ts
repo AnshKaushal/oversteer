@@ -58,28 +58,3 @@ export class FrameStats {
     )
   }
 }
-
-export function drawFrameGraph(canvas: HTMLCanvasElement, stats: FrameStats) {
-  const ctx = canvas.getContext("2d")
-  if (!ctx) return
-  const w = canvas.width
-  const h = canvas.height
-  const maxMs = 50
-  ctx.clearRect(0, 0, w, h)
-  ctx.strokeStyle = "rgba(255,255,255,.2)"
-  for (const g of [16.7, 33.3]) {
-    const y = h - (g / maxMs) * h
-    ctx.beginPath()
-    ctx.moveTo(0, y)
-    ctx.lineTo(w, y)
-    ctx.stroke()
-  }
-  const n = stats.history.length
-  const bw = w / n
-  for (let i = 0; i < n; i++) {
-    const ms = stats.history[i]
-    const bh = Math.min(1, ms / maxMs) * h
-    ctx.fillStyle = ms > 33.3 ? "#f55" : ms > 18 ? "#fb4" : "#5d8"
-    ctx.fillRect(i * bw, h - bh, Math.max(1, bw - 0.5), bh)
-  }
-}
