@@ -87,6 +87,7 @@ import {
   _vNpcPos,
 } from "../app/helpers"
 
+import { RollingRace } from "./rollingRace"
 import type { SessionCtx } from "./sessionCtx"
 export function startSession(ctx: SessionCtx): () => void {
   const {
@@ -878,6 +879,7 @@ export function startSession(ctx: SessionCtx): () => void {
         behind: TRAFFIC_BEHIND,
         ahead: TRAFFIC_AHEAD,
       })
+      const rollingRace = new RollingRace()
       const loop = (now: number) => {
         if (disposed) return
         raf = requestAnimationFrame(loop)
@@ -1045,6 +1047,15 @@ export function startSession(ctx: SessionCtx): () => void {
           const racing =
             !raceActive || (released && headsUp <= 0 && countdown <= 0)
           if (raceActive && racing && !raceFinished) raceElapsed += dt
+          rollingRace.update(
+            dt,
+            inp,
+            body,
+            car.forwardSpeed * 3.6,
+            trafficCars,
+            !raceActive && !pausedRef.current && trafficCars.length > 0,
+          )
+          trafficUpkeep.suppressDir = rollingRace.opponentDir
           trafficFrameId++
           const steps = pushFrameTime(stepper, dt)
           if (steps === 0) input.requeue(inp)
@@ -1848,6 +1859,7 @@ export function startSession(ctx: SessionCtx): () => void {
         hud.dispose()
         gpuTimer.dispose()
         shadowCache.dispose()
+        rollingRace.dispose()
         lock.dispose()
         input.detach()
         try {

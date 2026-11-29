@@ -20,6 +20,7 @@ export interface TrafficEnv {
 
 export class TrafficUpkeep {
   private shadowAcc = 0
+  suppressDir: 0 | 1 | -1 = 0
   constructor(private env: TrafficEnv) {}
 
   update(dt: number, bp: { x: number; y: number; z: number }) {
@@ -34,11 +35,14 @@ export class TrafficUpkeep {
       const trsp = tc.car.forwardSpeed
       if (Math.abs(trsp) < 1.0) tc.stuckT += dt
       else tc.stuckT = Math.max(0, tc.stuckT - dt * 3)
+      const hold =
+        this.suppressDir !== 0 && tdir === this.suppressDir && tp.y >= -3
       if (
-        tp.y < -3 ||
-        tc.stuckT > 12 ||
-        tS < playerS - TRAFFIC_BEHIND ||
-        tS > playerS + TRAFFIC_AHEAD
+        !hold &&
+        (tp.y < -3 ||
+          tc.stuckT > 12 ||
+          tS < playerS - TRAFFIC_BEHIND ||
+          tS > playerS + TRAFFIC_AHEAD)
       ) {
         tc.stuckT = 0
         spike.event("traffic respawn")
