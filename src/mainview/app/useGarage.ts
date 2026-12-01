@@ -1,17 +1,29 @@
 import { useRef, useState } from "react"
 import { colorHex } from "../systems/carTint"
 import { MultiplayerManager } from "../systems/net/MultiplayerManager"
-import { CARS, DEFAULT_CAR_ID, getCar } from "../data/cars"
+import { CARS, DEFAULT_CAR_ID, getCar, isKnownCarId } from "../data/cars"
 import type { MutableRefObject } from "react"
+
+const FALLBACK_CAR_ID = CARS[0]?.id ?? DEFAULT_CAR_ID
+
+/** A saved/selected id may point at a car removed in an update. */
+function resolveCarId(id: string | null | undefined): string {
+  return id && isKnownCarId(id) ? id : FALLBACK_CAR_ID
+}
 
 export function useGarage(
   multiplayerRef: MutableRefObject<MultiplayerManager | null>,
 ) {
   const [carId, setCarId] = useState<string>(() => {
     try {
-      return localStorage.getItem("oversteer_car") || DEFAULT_CAR_ID
+      const saved = localStorage.getItem("oversteer_car")
+      const resolved = resolveCarId(saved)
+      if (saved && resolved !== saved) {
+        localStorage.setItem("oversteer_car", resolved)
+      }
+      return resolved
     } catch {
-      return DEFAULT_CAR_ID
+      return FALLBACK_CAR_ID
     }
   })
   const carIdRef = useRef(carId)
@@ -22,14 +34,15 @@ export function useGarage(
     enterRace: (mapId: string) => Promise<boolean>
   } | null>(null)
   const selectCar = (id: string) => {
-    carIdRef.current = id
-    setCarId(id)
+    const resolved = resolveCarId(id)
+    carIdRef.current = resolved
+    setCarId(resolved)
     try {
-      localStorage.setItem("oversteer_car", id)
+      localStorage.setItem("oversteer_car", resolved)
     } catch {}
-    multiplayerRef.current?.setLocalCarId(id)
+    multiplayerRef.current?.setLocalCarId(resolved)
     pushNetColor()
-    garageApiRef.current?.showCar(id)
+    garageApiRef.current?.showCar(resolved)
   }
   const stepCar = (dir: 1 | -1) => {
     const i = CARS.findIndex((c) => c.id === carIdRef.current)

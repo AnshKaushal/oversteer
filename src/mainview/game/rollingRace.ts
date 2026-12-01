@@ -14,6 +14,7 @@ type Phase = "idle" | "count" | "race"
 const COUNT_S = 3
 const MAX_GAP = 300
 const HINT_HOLD = 0.35
+const FULL_POTENTIAL_KMH = 1e9
 
 function fwdOf(q: { x: number; y: number; z: number; w: number }) {
   const x = -2 * (q.x * q.z + q.w * q.y)
@@ -27,8 +28,11 @@ export class RollingRace {
   private count = 0
   private hintHold = 0
   private hintCar: Rival | null = null
-  private saved: { cruise: number | undefined; aggression: number } | null =
-    null
+  private saved: {
+    cruise: number | undefined
+    aggression: number
+    reaction: number
+  } | null = null
   private resultT = 0
   private readonly el: HTMLDivElement
   private lastText = ""
@@ -94,6 +98,7 @@ export class RollingRace {
     if (this.opp && this.saved) {
       this.opp.ai.profile.cruiseKmh = this.saved.cruise
       this.opp.ai.profile.aggression = this.saved.aggression
+      this.opp.ai.profile.reaction = this.saved.reaction
     }
     this.phase = "idle"
     this.opp = null
@@ -134,14 +139,18 @@ export class RollingRace {
           inp.toggleAbsPressed = false
           this.opp = this.hintCar
           const pr = this.opp.ai.profile
-          this.saved = { cruise: pr.cruiseKmh, aggression: pr.aggression }
+          this.saved = {
+            cruise: pr.cruiseKmh,
+            aggression: pr.aggression,
+            reaction: pr.reaction,
+          }
           this.phase = "count"
           this.count = COUNT_S
           this.hintCar = null
           return
         }
         if (this.resultT <= 0)
-          this.show('Press <b style="color:#ffd23f">B</b> for a rolling race')
+          this.show('Rolling Race (<b style="color:#ffd23f">B</b>)')
       } else if (this.resultT <= 0) {
         this.show("")
       }
@@ -160,7 +169,7 @@ export class RollingRace {
       const gap = Math.round(Math.abs(long))
       this.end(
         this.phase === "count"
-          ? "Race cancelled"
+          ? "Race cancelled!"
           : long > 0
             ? `Opponent ahead by ${gap} m`
             : `You lead by ${gap} m`,
@@ -168,7 +177,7 @@ export class RollingRace {
       return
     }
     if (Math.hypot(rx, rz) > MAX_GAP || op.y < -3) {
-      this.end("Opponent lost")
+      this.end("Opponent lost!")
       return
     }
     const pr = opp.ai.profile
@@ -177,7 +186,9 @@ export class RollingRace {
       pr.cruiseKmh = Math.max(speedKmh, 60)
       if (this.count <= 0) {
         this.phase = "race"
-        pr.aggression = Math.max(pr.aggression, 0.8)
+        pr.aggression = 1
+        pr.reaction = Math.min(pr.reaction, 0.04)
+        pr.cruiseKmh = FULL_POTENTIAL_KMH
         this.show('<span style="color:#7dff9a">GO!</span>', true)
         this.resultT = 0
         this.goT = 0.8
@@ -190,10 +201,6 @@ export class RollingRace {
       this.goT -= dt
       if (this.goT <= 0) this.lastText = ""
     }
-    pr.cruiseKmh = Math.max(
-      110,
-      speedKmh + 8 + Math.max(-12, Math.min(18, -long * 0.25)),
-    )
     if (this.goT <= 0) {
       const gap = Math.round(Math.abs(long))
       this.show(

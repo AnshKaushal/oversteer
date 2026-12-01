@@ -117,6 +117,15 @@ export const FOG_INTENSITY: Record<FogLevel, number | undefined> = {
   heavy: 3,
 }
 
+/** Draw distance slider (20-100%) to a fraction of the fog wall. */
+export function drawFraction(percent: number): number {
+  const p = Math.min(100, Math.max(20, percent))
+  return 0.3 + 0.7 * ((p - 20) / 80)
+}
+
+/** Cull radius used when fog is turned off (no fog wall to scale). */
+export const FOG_OFF_CULL = 2200
+
 export interface AppSettings {
   resolution: ResolutionId
   renderScale: number

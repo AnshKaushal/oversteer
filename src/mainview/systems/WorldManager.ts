@@ -56,7 +56,6 @@ import {
   withinFog,
   applyStars,
   applyFogRange,
-  clampDrawDistance,
   shadowFadeMaterial,
 } from "./world/environment"
 import { init } from "./world/init"
@@ -113,7 +112,6 @@ export class WorldManager {
   withinFog = withinFog
   applyStars = applyStars
   applyFogRange = applyFogRange
-  clampDrawDistance = clampDrawDistance
   shadowFadeMaterial = shadowFadeMaterial
   group = new THREE.Group()
   roadSegs: RoadSeg[] = []
@@ -348,10 +346,11 @@ export class WorldManager {
     this.streetLights?.setLit(power && this.lampsLit)
   }
 
-  drawDistance = 5000
+  drawDistance = 100
+  cullDistance = 900
 
   setDrawDistance(percent: number) {
-    this.drawDistance = (5000 * Math.min(100, Math.max(20, percent))) / 100
+    this.drawDistance = percent
     this.applyFogRange()
   }
 
@@ -380,10 +379,8 @@ export class WorldManager {
   roadWetShown = -1
   hillRay = new THREE.Raycaster()
   get segRange() {
-    const fog = this.sceneRef?.fog
     const cap = Math.ceil(HILL_FADE_TO / this.segLen) + 2
-    if (!(fog instanceof THREE.Fog)) return Math.min(18, cap)
-    return Math.min(cap, Math.max(5, Math.ceil(fog.far / this.segLen) + 2))
+    return Math.min(cap, Math.max(5, Math.ceil(this.cullDistance / this.segLen) + 2))
   }
   readonly ROAD_RIB = RIB_DIV
   loader = createGLTFLoader()

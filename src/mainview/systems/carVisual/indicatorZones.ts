@@ -9,6 +9,7 @@ export interface IndicatorZone {
   paint?: boolean
   glow?: number
   brake?: boolean
+  keepLit?: boolean
   amber?: boolean
   head?: boolean
 }
@@ -21,7 +22,13 @@ export const INDICATOR_ZONES: Record<string, IndicatorZone[]> = {
     { end: "rear", mesh: "^Indicator_Amber", idle: 0x2d2d2d },
   ],
   "jaguar_f_type.glb": [
-    { end: "front", mesh: "^Indicator_Amber", glow: 0xffffff, head: true },
+    {
+      end: "front",
+      mesh: "^Indicator_Amber",
+      glow: 0xffffff,
+      head: true,
+      keepLit: true,
+    },
     { end: "rear", mesh: "^Indicator_Amber", paint: true },
   ],
   "mitsubishi_lancer_evo_x.glb": [
@@ -30,7 +37,29 @@ export const INDICATOR_ZONES: Record<string, IndicatorZone[]> = {
   ],
   "aston_martin_db12.glb": [
     { end: "front", mesh: "^Indicator_Amber", idle: 0x141414 },
-    { end: "rear", mesh: "^Tail_Lamp$", glow: 0xff0000, brake: true },
+    {
+      end: "rear",
+      mesh: "^Tail_Lamp$",
+      glow: 0xff0000,
+      brake: true,
+      keepLit: true,
+    },
+  ],
+  "lamborghini_urus.glb": [
+    {
+      end: "front",
+      mesh: "^Plane029_Material005_0$",
+      glow: 0xffffff,
+      head: true,
+      keepLit: true,
+    },
+    {
+      end: "rear",
+      mesh: "^Plane029_Material006_0$",
+      glow: 0xff0000,
+      brake: true,
+      keepLit: true,
+    },
   ],
   "bugatti_chiron_pur_sport.glb": [
     {
@@ -49,7 +78,13 @@ export const INDICATOR_ZONES: Record<string, IndicatorZone[]> = {
     { end: "rear", mesh: "^Indicator_Amber", glow: 0xff0000, brake: true },
   ],
   "dodge_challenger_srt_hellcat.glb": [
-    { end: "front", mesh: "^Indicator_Amber", glow: 0xffffff, head: true },
+    {
+      end: "front",
+      mesh: "^Indicator_Amber",
+      glow: 0xffffff,
+      head: true,
+      keepLit: true,
+    },
     { end: "rear", mesh: "^Indicator_Amber", glow: 0xff0000, brake: true },
   ],
   "nissan_350z.glb": [

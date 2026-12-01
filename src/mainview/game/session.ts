@@ -1056,6 +1056,7 @@ export function startSession(ctx: SessionCtx): () => void {
             !raceActive && !pausedRef.current && trafficCars.length > 0,
           )
           trafficUpkeep.suppressDir = rollingRace.opponentDir
+          trafficUpkeep.holdAll = rollingRace.active
           trafficFrameId++
           const steps = pushFrameTime(stepper, dt)
           if (steps === 0) input.requeue(inp)

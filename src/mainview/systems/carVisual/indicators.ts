@@ -494,6 +494,7 @@ export function planIndicators(
         if (mat) {
           mat.userData.glow = z.glow
           if (z.brake) mat.userData.brakeLamp = true
+          if (z.keepLit) mat.userData.keepLit = true
           if (z.head) mat.userData.headLamp = true
         }
       }
@@ -656,8 +657,32 @@ export function updateIndicators(this: CarVisual, dt: number) {
     }
     const glow = mat.userData.glow as number | undefined
     if (glow !== undefined) {
-      mat.emissive.set(active ? AMBER : glow)
       const braking = this.brakeLevel > 0
+      if (mat.userData.keepLit) {
+        // Shared lens: flash amber, but keep the running light lit between
+        // flashes (headlight/DRL at the front, tail at the rear). With the
+        // headlights off the lens goes dark between flashes, except for the
+        // brake light, which still works while indicating.
+        const amber = active && flash
+        const head = !!mat.userData.headLamp
+        const running = head
+          ? this.headlightsOn
+            ? 4.373
+            : 0
+          : braking
+            ? 4.373
+            : this.headlightsOn
+              ? TAIL_RUNNING
+              : TAIL_OFF
+        const rest =
+          !head && active && !braking && !this.headlightsOn ? 0 : running
+        mat.emissive.set(amber ? AMBER : glow)
+        mat.emissiveIntensity = (amber ? 5 : rest) * this.power
+        if (amber || head) mat.color.setScalar(0.8)
+        else mat.color.setRGB(0.25, 0.01, 0.01)
+        continue
+      }
+      mat.emissive.set(active ? AMBER : glow)
       const rest = mat.userData.brakeLamp
         ? braking
           ? 4.373

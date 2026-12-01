@@ -14,6 +14,7 @@ import {
   TIME_OF_DAY_PRESETS,
 } from "../constants/timeOfDay"
 import { SkyDome } from "./SkyDome"
+import { drawFraction, FOG_OFF_CULL } from "./settings"
 
 const SKY_DISK_DISTANCE = 1200
 const LIGHTNING_TINT = new THREE.Color(0xe4ecff)
@@ -28,7 +29,8 @@ export class SkyRig {
   private preset: TimeOfDayPreset = TIME_OF_DAY_PRESETS.day
   private fogEnabled = true
   private fogIntensity = 1
-  private drawDistance = 5000
+  private drawDistance = 100
+  private cullDistance = 900
   private readonly sunOffset = new THREE.Vector3(120, 180, 60)
   private readonly shadowOffset = new THREE.Vector3(120, 180, 60)
   private shadowTexel = 0.1
@@ -165,16 +167,16 @@ export class SkyRig {
     this.applySunHaze()
     if (!this.fogEnabled) {
       fog.color.setHex(p.skyColor)
-      const reach = Math.min(this.drawDistance, 2200)
-      fog.near = reach * 0.97
-      fog.far = reach
+      fog.far = FOG_OFF_CULL
+      fog.near = fog.far * 0.97
+      this.cullDistance = fog.far * drawFraction(this.drawDistance)
       this.syncDome(fog.color, fog.color)
       return
     }
     fog.color.setHex(p.fogColor)
-    fog.near = p.fogNear / this.fogIntensity
     fog.far = p.fogFar / this.fogIntensity
-    this.clampDrawDistance(fog)
+    fog.near = Math.min(p.fogNear / this.fogIntensity, fog.far * 0.6)
+    this.cullDistance = fog.far * drawFraction(this.drawDistance)
     this.syncDome(this.hazedSky(new THREE.Color(), p), fog.color)
   }
 
@@ -183,14 +185,13 @@ export class SkyRig {
     return fog instanceof THREE.Fog ? fog.far : 900
   }
 
-  setDrawDistance(percent: number) {
-    this.drawDistance = (5000 * Math.min(100, Math.max(20, percent))) / 100
-    this.applyFogRange()
+  get cullFar(): number {
+    return this.cullDistance
   }
 
-  private clampDrawDistance(fog: THREE.Fog) {
-    fog.far = Math.min(fog.far, this.drawDistance)
-    fog.near = Math.min(fog.near, this.drawDistance * 0.35)
+  setDrawDistance(percent: number) {
+    this.drawDistance = percent
+    this.applyFogRange()
   }
 
   setFog(enabled: boolean, intensity: number) {

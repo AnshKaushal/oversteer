@@ -332,8 +332,8 @@ export class JungleWorld implements MapWorld {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0
     this.last = now
     this.sky.update(carPos)
-    const far = this.sky.fogFar
-    this.terrain.setView(far + 260)
+    const far = this.sky.cullFar
+    this.terrain.setView(far * 1.29)
     this.veg.setView(far * 0.85)
     this.terrain.update(carPos.x, carPos.z)
     this.veg.update(carPos.x, carPos.z)

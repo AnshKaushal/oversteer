@@ -2,6 +2,7 @@ import { LIGHTNING_TINT } from "./constants"
 import * as THREE from "three"
 import { horizonFade, setSunBlur, setSunOpacity } from "../sunDisc"
 import { type TimeOfDayPreset } from "../../constants/timeOfDay"
+import { drawFraction, FOG_OFF_CULL } from "../settings"
 import type { WorldManager } from "../WorldManager"
 
 export function hazedSky(
@@ -28,7 +29,7 @@ export function syncDome(this: WorldManager, flash = 0) {
 
 export function withinFog(this: WorldManager, d: number): boolean {
   const fog = this.sceneRef?.fog
-  return !this.fogEnabled || !(fog instanceof THREE.Fog) || d < fog.far + 20
+  return !this.fogEnabled || !(fog instanceof THREE.Fog) || d < this.cullDistance * 1.02
 }
 
 export function applyStars(this: WorldManager) {
@@ -62,24 +63,17 @@ export function applyFogRange(this: WorldManager) {
     )
     setSunBlur(this.sunVisual, haze)
   }
+  const far = this.fogEnabled ? preset.fogFar / this.fogIntensity : FOG_OFF_CULL
+  fog.far = far
   if (!this.fogEnabled) {
     fog.color.setHex(preset.skyColor)
-    const reach = Math.min(this.drawDistance, 2200)
-    fog.near = reach * 0.97
-    fog.far = reach
-    this.syncDome()
-    return
+    fog.near = far * 0.97
+  } else {
+    fog.color.setHex(preset.fogColor)
+    fog.near = Math.min(preset.fogNear / this.fogIntensity, far * 0.6)
   }
-  fog.color.setHex(preset.fogColor)
-  fog.near = preset.fogNear / this.fogIntensity
-  fog.far = preset.fogFar / this.fogIntensity
-  this.clampDrawDistance(fog)
+  this.cullDistance = far * drawFraction(this.drawDistance)
   this.syncDome()
-}
-
-export function clampDrawDistance(this: WorldManager, fog: THREE.Fog) {
-  fog.far = Math.min(fog.far, this.drawDistance)
-  fog.near = Math.min(fog.near, this.drawDistance * 0.35)
 }
 
 export function shadowFadeMaterial(

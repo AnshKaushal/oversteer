@@ -21,6 +21,8 @@ export interface TrafficEnv {
 export class TrafficUpkeep {
   private shadowAcc = 0
   suppressDir: 0 | 1 | -1 = 0
+  // Keep every car where it is: no recycling ahead of the player.
+  holdAll = false
   constructor(private env: TrafficEnv) {}
 
   update(dt: number, bp: { x: number; y: number; z: number }) {
@@ -36,7 +38,8 @@ export class TrafficUpkeep {
       if (Math.abs(trsp) < 1.0) tc.stuckT += dt
       else tc.stuckT = Math.max(0, tc.stuckT - dt * 3)
       const hold =
-        this.suppressDir !== 0 && tdir === this.suppressDir && tp.y >= -3
+        this.holdAll ||
+        (this.suppressDir !== 0 && tdir === this.suppressDir && tp.y >= -3)
       if (
         !hold &&
         (tp.y < -3 ||

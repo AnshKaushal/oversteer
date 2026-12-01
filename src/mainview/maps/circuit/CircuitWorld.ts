@@ -675,7 +675,7 @@ export class CircuitWorld implements MapWorld {
     this.sky.update(carPos)
     this.ground.position.x = Math.round(carPos.x / 8) * 8
     this.ground.position.z = Math.round(carPos.z / 8) * 8
-    const far = this.sky.fogFar + 40
+    const far = this.sky.cullFar * 1.04
     for (const c of this.chunks) {
       const d = Math.hypot(c.cx - carPos.x, c.cz - carPos.z) - c.radius
       c.mesh.visible = d < far && c.mesh.count > 0
