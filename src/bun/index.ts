@@ -17,6 +17,7 @@ try {
   writeFileSync(PERF_LOG, "")
 } catch {}
 import { UPDATE_ICON_DATA_URI } from "./updateIcon"
+import { UPDATE_FONT_CSS } from "./updateFont"
 import { displayModes, nativePanelSize } from "./nativePanel"
 import { grabCursor, releaseCursor } from "./macCursor"
 import type { OverSteerRPC, UpdateResult } from "../shared/updateRpc"
@@ -44,29 +45,60 @@ async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T | null> {
 
 const UPDATE_HTML = `<!doctype html>
 <html><head><meta charset="utf-8"><style>
-  html,body{margin:0;height:100%;background:#0b0d12;color:#e8eaf0;font-family:"Barlow Condensed","Arial Narrow",sans-serif}
-  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
-  img{width:72px;height:72px;border-radius:16px}
-  h1{margin:0;font-size:22px;letter-spacing:.2em;font-weight:800}
-  #msg{font-size:13px;opacity:.7}
-  #detail{font-size:11px;opacity:.5;height:14px;font-variant-numeric:tabular-nums}
-  .bar{width:280px;height:6px;border-radius:3px;background:#1d212b;overflow:hidden}
-  #fill{height:100%;width:0;background:#2f7bff;transition:width .2s}
+  ${UPDATE_FONT_CSS}
+  :root{--accent:#51a7d5;--ink:#080a0f;--danger:#e30613}
+  html,body{margin:0;height:100%;background:#0b0d12;color:#fff;
+    font-family:"Barlow Condensed","Arial Narrow",ui-sans-serif,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  ::selection{background:var(--accent);color:var(--ink)}
+  body{display:flex;align-items:center;justify-content:center;position:relative;
+    background:linear-gradient(0deg,rgba(8,10,15,.85) 0%,rgba(8,10,15,.25) 55%,rgba(8,10,15,0) 100%),#0b0d12}
+  .corner{position:absolute;width:18px;height:18px;border:0 solid rgba(255,255,255,.28)}
+  .c-tl{top:14px;left:14px;border-top-width:2px;border-left-width:2px}
+  .c-tr{top:14px;right:14px;border-top-width:2px;border-right-width:2px}
+  .c-bl{bottom:14px;left:14px;border-bottom-width:2px;border-left-width:2px}
+  .c-br{bottom:14px;right:14px;border-bottom-width:2px;border-right-width:2px}
+  .wrap{display:flex;flex-direction:column;align-items:center;gap:10px;
+    animation:rise .45s cubic-bezier(.215,.61,.355,1) both}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .icon{width:64px;height:64px;border-radius:16px;border:2px solid rgba(255,255,255,.14);
+    background:#15171a;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+  h1{margin:2px 0 0;position:relative;font-size:30px;font-weight:800;font-style:italic;
+    text-transform:uppercase;letter-spacing:-.02em;line-height:.9;color:var(--accent);
+    -webkit-text-stroke:1.5px var(--accent)}
+  h1 .fill{position:absolute;inset:0;color:#fff;-webkit-text-stroke:0;clip-path:inset(0 0 52% 0)}
+  .bar{width:280px;height:8px;border-radius:99px;background:rgba(255,255,255,.07);
+    border:1px solid rgba(255,255,255,.10);overflow:hidden;margin-top:6px}
+  #fill{height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .25s ease}
   .bar.busy #fill{width:35%;animation:slide 1.1s ease-in-out infinite alternate}
+  .bar.error{border-color:rgba(227,6,19,.5)}
+  .bar.error #fill{width:100%;background:var(--danger);animation:none;transition:none}
   @keyframes slide{from{margin-left:0}to{margin-left:65%}}
+  #msg{font-size:17px;font-weight:500;line-height:1.15;color:rgba(255,255,255,.88);
+    text-align:center;max-width:340px}
+  #detail{font-size:13px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;
+    color:rgba(255,255,255,.55);height:15px;font-variant-numeric:tabular-nums}
+  @media (prefers-reduced-motion:reduce){
+    .wrap{animation:none}
+    .bar.busy #fill{animation:none;width:100%;opacity:.55}}
 </style></head><body>
-  <img src="${UPDATE_ICON_DATA_URI}" alt="">
-  <h1>OVERSTEER</h1>
-  <div class="bar busy" id="bar"><div id="fill"></div></div>
-  <div id="msg">Updating…</div>
-  <div id="detail"></div>
+  <span class="corner c-tl"></span><span class="corner c-tr"></span>
+  <span class="corner c-bl"></span><span class="corner c-br"></span>
+  <div class="wrap">
+    <img class="icon" src="${UPDATE_ICON_DATA_URI}" alt="">
+    <h1>OverSteer<span class="fill" aria-hidden="true">OverSteer</span></h1>
+    <div class="bar busy" id="bar"><div id="fill"></div></div>
+    <div id="msg">Updating…</div>
+    <div id="detail"></div>
+  </div>
   <script>
-    window.setUpdate=function(msg,pct,detail){
+    window.setUpdate=function(msg,pct,detail,state){
       document.getElementById("msg").textContent=msg;
       document.getElementById("detail").textContent=detail||"";
-      var bar=document.getElementById("bar");
-      if(typeof pct==="number"){bar.className="bar";document.getElementById("fill").style.width=pct+"%"}
-      else bar.className="bar busy";
+      var bar=document.getElementById("bar"),fill=document.getElementById("fill");
+      if(state==="error"){bar.className="bar error";fill.style.width="100%"}
+      else if(typeof pct==="number"){bar.className="bar";fill.style.width=pct+"%"}
+      else{bar.className="bar busy";fill.style.width=""}
     };
   </script>
 </body></html>`
@@ -76,7 +108,7 @@ function openUpdateWindow(): BrowserWindow | null {
     return new BrowserWindow({
       title: "OverSteer",
       html: UPDATE_HTML,
-      frame: { width: 420, height: 220 },
+      frame: { width: 440, height: 240 },
       titleBarStyle: "hidden",
       styleMask: { Miniaturizable: false, Resizable: false },
     })
@@ -90,12 +122,13 @@ function setUpdateStatus(
   message: string,
   progress?: number,
   detail = "",
+  state = "",
 ): void {
   try {
     win?.webview?.executeJavascript(
       `window.setUpdate&&window.setUpdate(${JSON.stringify(message)},${
         progress === undefined ? "null" : Math.round(progress)
-      },${JSON.stringify(detail)})`,
+      },${JSON.stringify(detail)},${JSON.stringify(state)})`,
     )
   } catch {}
 }
@@ -139,6 +172,8 @@ async function runUpdate(manual: boolean): Promise<UpdateResult> {
         updateWin,
         result.message,
         result.outcome === "error" ? undefined : 100,
+        "",
+        result.outcome === "error" ? "error" : "",
       )
       const win = updateWin
       setTimeout(() => {

@@ -253,6 +253,7 @@ export class AirplaneFlyby {
       if (!c) {
         c = (m as THREE.MeshStandardMaterial).clone()
         c.transparent = false
+        c.forceSinglePass = true
         c.fog = true
         clones.set(m, c)
         mats.push(c)

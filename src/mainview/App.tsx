@@ -9,6 +9,8 @@ import * as THREE from "three"
 import { onLoadProgress } from "./systems/loadProgress"
 import { LiveDashboard } from "./ui/LiveHud"
 import { SpeedTimerHud } from "./ui/SpeedTimerHud"
+import { ExpandedMap } from "./ui/ExpandedMap"
+import { Minimap } from "./ui/Minimap"
 import { listMaps, getMap, randomSeed, type MapWorld } from "./maps"
 import { type TimeOfDayMode, normalizeMode } from "./constants/timeOfDay"
 import { CarVisual } from "./systems/CarVisual"
@@ -126,6 +128,7 @@ export default function App() {
     }
   }, [])
   const [paused, setPaused] = useState(false)
+  const [mapOverlayOpen, setMapOverlayOpen] = useState(false)
   const [lockHint, setLockHint] = useState(false)
   const speedLinesRef = useRef<HTMLDivElement | null>(null)
   const speedLinesOn = useRef(false)
@@ -861,6 +864,7 @@ export default function App() {
             initial={initialTele}
             dashStyle={settings.dashStyle ?? "modern"}
           />
+          {getMap(mapId).features.minimap && <Minimap />}
           {settings.speedTimer !== false && !race.active && <SpeedTimerHud />}
         </Screen>
       )}
@@ -1039,6 +1043,7 @@ export default function App() {
         <PauseScreen
           open={pauseOn}
           gamepadNav={!showSettings}
+          suspendNav={mapOverlayOpen}
           race={race}
           netConnected={netConnected}
           netPeers={netPeers}
@@ -1047,7 +1052,13 @@ export default function App() {
           restart={restart}
           quitToMenu={quitToMenu}
           setShowSettings={setShowSettings}
+          onOpenMap={
+            mapFeatures.minimap ? () => setMapOverlayOpen(true) : undefined
+          }
         />
+      )}
+      {mapOverlayOpen && (
+        <ExpandedMap onClose={() => setMapOverlayOpen(false)} />
       )}
       {loadingVisible && <LoadingScreen open={loading} loadPct={loadPct} />}
       {error && <ErrorScreen error={error} />}

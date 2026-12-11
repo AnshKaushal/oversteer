@@ -6,7 +6,6 @@ import type { MutableRefObject } from "react"
 
 const FALLBACK_CAR_ID = CARS[0]?.id ?? DEFAULT_CAR_ID
 
-/** A saved/selected id may point at a car removed in an update. */
 function resolveCarId(id: string | null | undefined): string {
   return id && isKnownCarId(id) ? id : FALLBACK_CAR_ID
 }

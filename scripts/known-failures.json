@@ -1,5 +1,5 @@
 {
-  "smoke-test.ts": {
+  "smoke.test.ts": {
     "bmw-m3": [
       "donuts possible (sustained rotation)",
       "burnout spins rears (TC off on handbrake)",
@@ -62,7 +62,7 @@
       "donut is entered"
     ]
   },
-  "suspension-test.ts": {
+  "suspension.test.ts": {
     "bmw-m3": [
       "FL contact patch sits ~plank height above the others",
       "body rolls in response to single-corner lift"
@@ -116,7 +116,7 @@
       "acceleration squats rear (rear comp > front)"
     ]
   },
-  "wheel-dynamics-test.ts": {
+  "wheel-dynamics.test.ts": {
     "bmw-m3": [],
     "audi-r8": [
       "front wheels receive zero drive torque (RWD)",
@@ -144,7 +144,7 @@
     "f1-car": [],
     "cheetah-84": []
   },
-  "tire-model-test.ts": {
+  "tire-model.test.ts": {
     "bmw-m3": [],
     "audi-r8": [
       "reaction = contact force × radius exactly",
@@ -179,7 +179,7 @@
       "reaction overwritten per step (never accumulated)"
     ]
   },
-  "feel-test.ts": {
+  "feel.test.ts": {
     "bmw-m3": [
       "donut: the tail steps out past 40 degrees and the car keeps rotating (0.7 turn in 4 s)"
     ],

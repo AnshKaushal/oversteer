@@ -32,8 +32,21 @@ export interface CircuitInfo {
   progressTracker(): (x: number, z: number) => number
 }
 
+export interface MinimapSource {
+  readonly halfM: number
+  paint(g: CanvasRenderingContext2D, px: number): void
+  /**
+   * Optional endless-world variant: draw directly in metre space —
+   * origin at world (cx, cz), covering [-halfM, halfM]², under the
+   * caller's rotate/scale transform. When present, callers skip the
+   * baked bitmap (a finite bitmap runs out on an endless map).
+   */
+  paintWorld?(g: CanvasRenderingContext2D, cx: number, cz: number, halfM: number): void
+}
+
 export interface MapWorld {
   readonly group: THREE.Group
+  readonly minimap?: MinimapSource
   readonly travelDir: number
   init(scene: THREE.Scene, baseUrl: string): Promise<void>
   update(carS: number, carPos: THREE.Vector3, grassTarget?: number): void
@@ -79,6 +92,7 @@ export interface MapFeatures {
   traffic: boolean
   races: boolean
   multiplayer: boolean
+  minimap?: boolean
 }
 
 export interface MapInstance {

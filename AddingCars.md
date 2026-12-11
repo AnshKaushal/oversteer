@@ -102,12 +102,12 @@ drag, torque curve), not the script.
 ## Verify
 
 ```bash
-bun scripts/validate-cars.ts                     # spec validation, all cars
-CAR=<id> bun scripts/smoke-test.ts               # drives the one car
-bun scripts/run-per-car.ts scripts/feel-test.ts  # a suite across every car
-bun scripts/run-per-car.ts scripts/chassis-tests.ts
+bun test tests/validate-cars.test.ts             # spec validation, all cars
+CAR=<id> bun test tests/smoke.test.ts            # drives the one car
+bun scripts/run-per-car.ts tests/feel.test.ts    # a suite across every car
+bun scripts/run-per-car.ts tests/chassis.test.ts
 bun scripts/audit-literals.ts --fail             # no stray tuned numbers in code
-bun scripts/golden-master.ts                     # existing cars unchanged
+bun test tests/golden-master.test.ts             # existing cars unchanged
 npx tsc --noEmit -p .
 ```
 
@@ -186,7 +186,7 @@ bun scripts/car-visual-check.ts <car-id>
 Run the test script to guard both behaviours:
 
 ```bash
-bun scripts/light-materials-test.ts
+bun test tests/light-materials.test.ts
 ```
 
 ### Lamps baked into the body material
@@ -213,7 +213,7 @@ expects. The M3 still ships with 10, which is why that check fails today.
 
 | Symptom                                             | Likely cause                                                      | Fix                                                                          |
 | --------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Spec rejected at startup                            | A field is missing or out of range                                | Run `bun scripts/validate-cars.ts` for the exact message                     |
+| Spec rejected at startup                            | A field is missing or out of range                                | Run `bun test tests/validate-cars.test.ts` for the exact message                     |
 | Car has plain cylinder wheels                       | The pivot search did not find exactly 4 pivots                    | Adjust `pivots.pattern`, or list the nodes in `pivots.names`                 |
 | Brake discs or calipers spin as wheels              | Their names match the pattern but are larger than the 2.5% cutoff | Use `pivots.names` with an explicit list                                     |
 | Car drives backwards or lights are at the wrong end | The model faces -Z                                                | Rotate the GLB so the nose is at max-Z                                       |

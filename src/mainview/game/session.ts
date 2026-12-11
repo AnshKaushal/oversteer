@@ -30,9 +30,15 @@ import {
 } from "../physics/core/PhysicsSystem"
 import { PoseHistory } from "../physics/core/PoseHistory"
 import { teleStore, setTeleData } from "../ui/LiveHud"
+import { minimapState } from "../systems/minimapState"
 import { speedTimer } from "../systems/speedTimer"
 import { Skidmarks } from "../systems/Skidmarks"
-import { applyTuning, loadTuning } from "../data/tuning"
+import {
+  applyTuning,
+  loadTuning,
+  STOCK_TUNING,
+  type Tuning,
+} from "../data/tuning"
 import { Vehicle } from "../physics/vehicle/Vehicle"
 import type { CarTelemetry } from "../physics/vehicle/Vehicle"
 import { createMap, type LinearRoad } from "../maps"
@@ -87,7 +93,7 @@ import {
   _vNpcPos,
 } from "../app/helpers"
 
-import { RollingRace } from "./rollingRace"
+import { RollingRace, DRAG_TUNING } from "./rollingRace"
 import type { SessionCtx } from "./sessionCtx"
 export function startSession(ctx: SessionCtx): () => void {
   const {
@@ -196,6 +202,7 @@ export function startSession(ctx: SessionCtx): () => void {
       const lin = map.linear as LinearRoad
       const wm = map.world
       wmRef.current = wm
+      minimapState.source = wm.minimap ?? null
       const base = import.meta.env.BASE_URL || "./"
       const baseUrl = base.endsWith("/") ? base : base + "/"
       await wm.init(scene, baseUrl)
@@ -879,7 +886,118 @@ export function startSession(ctx: SessionCtx): () => void {
         behind: TRAFFIC_BEHIND,
         ahead: TRAFFIC_AHEAD,
       })
-      const rollingRace = new RollingRace()
+      // Rolling race: at the green light the road is cleared of all
+      // traffic except the opponent, and ONLY the opponent gets a
+      // live tuning change (power/gearing/aero/diff/grip are read
+      // per-frame by Engine/Gearbox/Aero/Driveline, tire grip via
+      // params.mu): scaled from its stock baseline by the player's
+      // tuning with the drag preset on top. The player's car is
+      // never mutated — its own settings apply as-is, and there is
+      // nothing to restore for it afterwards. Live mutation only:
+      // rebuilding the opponent Vehicle would free its body while
+      // allBodies/fillTraffic still reference it, trapping the
+      // Rapier WASM instance.
+      type PerfSnap = {
+        torque: number
+        finalDrive: number
+        mu: number
+        tireMu: number
+        downforce: number
+        dragCoef: number
+        lsdAccel: number | null
+        lsdDecel: number | null
+        preload: number | null
+      }
+      const perfSnap = (v: Vehicle): PerfSnap => {
+        const P = v.P
+        const d = P.differential
+        return {
+          torque: P.engine.maxTorqueNm,
+          finalDrive: P.transmission.finalDriveRatio,
+          mu: P.wheels.frictionMu,
+          tireMu: v.tireModel.params.mu,
+          downforce: P.aero.downforceAt100kmh,
+          dragCoef: P.aero.dragCoefficient,
+          lsdAccel: d.type === "lsd" ? d.lsdAccelLock : null,
+          lsdDecel: d.type === "lsd" ? d.lsdDecelLock : null,
+          preload: d.type === "lsd" ? d.preloadTorque : null,
+        }
+      }
+      const scalePerf = (v: Vehicle, from: Tuning, to: Tuning) => {
+        const P = v.P
+        P.engine.maxTorqueNm *= to.power / from.power
+        P.transmission.finalDriveRatio *= to.gearing / from.gearing
+        P.wheels.frictionMu *= to.gripBias / from.gripBias
+        v.tireModel.params.mu *= to.gripBias / from.gripBias
+        P.aero.downforceAt100kmh *= to.downforce / from.downforce
+        P.aero.dragCoefficient *=
+          (1 + (to.downforce - 1) * 0.15) / (1 + (from.downforce - 1) * 0.15)
+        const d = P.differential
+        if (d.type === "lsd") {
+          const r = to.diffLock / from.diffLock
+          d.lsdAccelLock = Math.min(1, d.lsdAccelLock * r)
+          d.lsdDecelLock = Math.min(1, d.lsdDecelLock * r)
+          d.preloadTorque *= r
+        }
+      }
+      const restorePerf = (v: Vehicle, s: PerfSnap) => {
+        const P = v.P
+        P.engine.maxTorqueNm = s.torque
+        P.transmission.finalDriveRatio = s.finalDrive
+        P.wheels.frictionMu = s.mu
+        v.tireModel.params.mu = s.tireMu
+        P.aero.downforceAt100kmh = s.downforce
+        P.aero.dragCoefficient = s.dragCoef
+        const d = P.differential
+        if (d.type === "lsd" && s.lsdAccel !== null) {
+          d.lsdAccelLock = s.lsdAccel
+          d.lsdDecelLock = s.lsdDecel!
+          d.preloadTorque = s.preload!
+        }
+      }
+      let oppSnap: PerfSnap | null = null
+      const rollingRace = new RollingRace({
+        onStart: (opp) => {
+          const bp = body.translation()
+          for (let i = 0; i < trafficCars.length; i++) {
+            const tc = trafficCars[i]
+            if (tc === opp) continue
+            tc.visual.group.visible = false
+            // Park as a fixed body at a per-car offset: identical stacked
+            // dynamic bodies fight the contact solver, and falling
+            // bodies accumulate velocity for the whole race.
+            tc.car.body.setBodyType(R.RigidBodyType.Fixed, true)
+            tc.car.body.setTranslation(
+              { x: bp.x + 100000 + i * 8, y: -50 - i * 3, z: bp.z + i * 7 },
+              true,
+            )
+            tc.car.body.setLinvel({ x: 0, y: 0, z: 0 }, true)
+            tc.car.body.setAngvel({ x: 0, y: 0, z: 0 }, true)
+            tc.stuckT = 0
+          }
+          trafficUpkeep.lockedOpp = opp
+          const playerTuning = loadTuning(carIdRef.current)
+          const dragTuning = { ...playerTuning, ...DRAG_TUNING }
+          // Shared spec (same model, stock player tuning): opponent
+          // and player reference the same physics object, so scaling
+          // it would change the player's car too. Player tuning is
+          // stock in that case, so the opponent already mirrors it —
+          // leave both untouched.
+          if (opp.car.P !== car.P) {
+            oppSnap = perfSnap(opp.car)
+            scalePerf(opp.car, STOCK_TUNING, dragTuning)
+          }
+        },
+        onEnd: (opp) => {
+          trafficUpkeep.lockedOpp = null
+          for (const tc of trafficCars) {
+            if (tc !== opp)
+              tc.car.body.setBodyType(R.RigidBodyType.Dynamic, true)
+          }
+          if (oppSnap) restorePerf(opp.car, oppSnap)
+          oppSnap = null
+        },
+      })
       const loop = (now: number) => {
         if (disposed) return
         raf = requestAnimationFrame(loop)
@@ -1087,6 +1205,8 @@ export function startSession(ctx: SessionCtx): () => void {
             const tEntries = fillTraffic()
             for (let ti = 0; ti < trafficCars.length; ti++) {
               const tc = trafficCars[ti]
+              if (trafficUpkeep.lockedOpp && tc !== trafficUpkeep.lockedOpp)
+                continue
               tc.car.autoShiftEnabled = true
               if (!tc.ai.recovering) {
                 const rp0 = tc.car.body.translation()
@@ -1193,6 +1313,8 @@ export function startSession(ctx: SessionCtx): () => void {
             }
             for (let ti = 0; ti < trafficCars.length; ti++) {
               const tc = trafficCars[ti]
+              if (trafficUpkeep.lockedOpp && tc !== trafficUpkeep.lockedOpp)
+                continue
               if ((substepTick + ti) % tc.stride !== 0) continue
               let taiInp = tc.cached
               if (tc.edgeArmed) {
@@ -1648,6 +1770,10 @@ export function startSession(ctx: SessionCtx): () => void {
           ? hp.blendRot(renderAlpha, _cq)
           : _cq.set(bq.x, bq.y, bq.z, bq.w)
         const fwd = _fw.set(0, 0, -1).applyQuaternion(quat)
+        minimapState.x = carPos.x
+        minimapState.z = carPos.z
+        minimapState.heading = Math.atan2(fwd.x, -fwd.z)
+        minimapState.speedKmh = Math.abs(car.forwardSpeed) * 3.6
         rig.smoothFwd.lerp(fwd, 1 - Math.exp(-dt * 10)).normalize()
         const airMx = airplaneCamActive ? e0.lastMovementX : 0
         const airMy = airplaneCamActive ? e0.lastMovementY : 0
@@ -1853,6 +1979,7 @@ export function startSession(ctx: SessionCtx): () => void {
       }
       raf = requestAnimationFrame(loop)
       ;(mount as any)._cleanup = () => {
+        minimapState.source = null
         garageApiRef.current = null
         garage?.dispose()
         skyEnv.dispose()

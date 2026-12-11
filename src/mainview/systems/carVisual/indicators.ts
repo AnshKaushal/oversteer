@@ -176,6 +176,7 @@ function amberLampMaterial(mesh: THREE.Mesh): THREE.MeshStandardMaterial {
     roughness: 0.4,
     transparent: true,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     polygonOffset: true,
     polygonOffsetFactor: -4,
     polygonOffsetUnits: -4,
@@ -391,6 +392,7 @@ export function planIndicators(
         emissiveIntensity: 0,
         roughness: 0.5,
         side: THREE.DoubleSide,
+        forceSinglePass: true,
         polygonOffset: true,
         polygonOffsetFactor: -4,
         polygonOffsetUnits: -4,
@@ -447,6 +449,7 @@ export function planIndicators(
               roughness: z.glow ? 0.804 : 0.5,
               transparent: true,
               side: THREE.DoubleSide,
+              forceSinglePass: true,
               polygonOffset: true,
               polygonOffsetFactor: -4,
               polygonOffsetUnits: -4,
@@ -659,10 +662,6 @@ export function updateIndicators(this: CarVisual, dt: number) {
     if (glow !== undefined) {
       const braking = this.brakeLevel > 0
       if (mat.userData.keepLit) {
-        // Shared lens: flash amber, but keep the running light lit between
-        // flashes (headlight/DRL at the front, tail at the rear). With the
-        // headlights off the lens goes dark between flashes, except for the
-        // brake light, which still works while indicating.
         const amber = active && flash
         const head = !!mat.userData.headLamp
         const running = head

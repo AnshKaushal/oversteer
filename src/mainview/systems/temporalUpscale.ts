@@ -426,6 +426,8 @@ void main() { outColor = vec4(texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).x); 
       }
     }
     const scene = this.scene
+    const prevChildren = scene.children
+    scene.children = this.velRoots as THREE.Object3D[]
     const prevOverride = scene.overrideMaterial
     const prevBg = scene.background
     const prevFog = scene.fog
@@ -448,6 +450,7 @@ void main() { outColor = vec4(texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).x); 
       r.render(scene, this.camera)
     } finally {
       meshes.forEach((m, i) => (m.onBeforeRender = saved[i]))
+      scene.children = prevChildren
       scene.overrideMaterial = prevOverride
       scene.background = prevBg
       scene.fog = prevFog

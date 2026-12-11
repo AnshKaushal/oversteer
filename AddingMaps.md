@@ -59,5 +59,5 @@ Procedural tropical island, fixed seed (`DEFAULT_JUNGLE_CONFIG.seed`), generated
 - Physics: Rapier heightfield (array transposed: first index = X) plus trimesh road, rail and tunnel colliders and box/cylinder colliders for structures. Roads sit on top of the terrain, so bridges and tunnels work.
 - Visuals: chunked terrain with 4 LODs, instanced vegetation, ocean/lake/river, shared `SkyRig` (`followAltitude = true`).
 - Shared hooks: `Pose.y` and `MapWorld.groundHeightAt` (optional) drive spawn/reset height and the fell-out/buried checks.
-- Test: `bun scripts/jungle-test.ts`.
+- Test: `bun test tests/jungle.test.ts`.
 - Limits: no traffic, races or AI; vegetation has no collision; R-key respawn orientation follows the nearest road direction.

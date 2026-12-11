@@ -2,6 +2,10 @@
   "name": "oversteer",
   "version": "3.0.0",
   "description": "Electrobun app with React, Tailwind CSS, and Vite HMR",
+  "scripts": {
+    "test": "bun test --isolate",
+    "test:per-car": "bun scripts/run-per-car.ts"
+  },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@fontsource/barlow-condensed": "^5.3.0",

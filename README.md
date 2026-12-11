@@ -98,19 +98,19 @@ hutch run build:canary # canary-channel build
 
 ### Headless scripts
 
-Physics, netcode and data checks run outside the app through bun (or `hutch scripts/<name>.ts`). Most take `CAR=<id>` for one car, or run across every car with `run-per-car`:
+Physics, netcode and data checks run outside the app through bun. Suites live in `tests/` as bun:test suites (`*.test.ts`); per-car suites take `CAR=<id>` for one car (bare `bun test` skips them; use `bun run test` for a full `--isolate` run), or run across every car with `run-per-car`:
 
 ```bash
-bun scripts/validate-cars.ts                      # spec validation
-bun scripts/run-per-car.ts scripts/smoke-test.ts  # any car suite across all cars
-bun scripts/golden-master.ts                      # recorded behaviour baseline (--record to update)
-bun scripts/audit-literals.ts --fail              # no tuned numbers hidden in code
-CAR=bmw-m3 bun scripts/dyno.ts                    # engine curve and full-throttle pull
-bun scripts/net-codec-test.ts                     # netcode (also net-protocol/-interp/-correction/-contact)
-bun scripts/world-tests.ts                        # road, surfaces, seams
+bun test tests/validate-cars.test.ts                      # spec validation
+bun scripts/run-per-car.ts tests/smoke.test.ts            # any car suite across all cars
+GOLDEN_RECORD=1 bun test tests/golden-master.test.ts      # refresh recorded behaviour baseline
+bun scripts/audit-literals.ts --fail                      # no tuned numbers hidden in code
+CAR=bmw-m3 bun scripts/dyno.ts                            # engine curve and full-throttle pull
+bun test tests/net-codec.test.ts                          # netcode (also net-protocol/-interp/-correction/-contact)
+bun test tests/world.test.ts                              # road, surfaces, seams
 ```
 
-Other suites: `feel-test`, `chassis-tests`, `component-tests`, `suspension-test`, `tire-model-test`, `wheel-dynamics-test`, `engine-realism`, `drift-matrix`, `perf-bench`. Run the per-car suites and the golden master after any change to physics, and `npx tsc --noEmit -p .` after any change at all. Accepted failures are listed in `scripts/known-failures.json`.
+Other suites: `feel`, `chassis`, `component`, `suspension`, `tire-model`, `wheel-dynamics`, `engine-realism` in `tests/`; report tools `drift-matrix`, `perf-bench` stay in `scripts/`. Run the per-car suites and the golden master after any change to physics, and `npx tsc --noEmit -p .` after any change at all. Accepted failures are listed in `scripts/known-failures.json`.
 
 ## Project structure
 
@@ -122,7 +122,7 @@ src/mainview/
 │   ├── cars/<id>.ts        # one complete CarSpec per car (the only place car numbers live)
 │   ├── cars/index.ts       # the registry
 │   ├── schema.ts           # CarSpec types
-│   ├── validate.ts         # spec checks, run at load and by scripts/validate-cars.ts
+│   ├── validate.ts         # spec checks, run at load and by tests/validate-cars.test.ts
 │   ├── engines.ts tyres.ts crash.ts   # build helpers and presets
 │   ├── surfaces.ts         # surfaces and weather
 │   ├── net.ts              # netcode tuning
@@ -141,7 +141,8 @@ src/mainview/
 ├── constants/world.ts      # WORLD_CONFIG: road, vegetation, environment
 ├── ui/                     # dashboards, race overlay, lobby, settings, paint picker
 ├── models/ public/models/  # GLB assets
-scripts/                    # headless checks and model prep (see above)
+tests/                      # bun:test suites (*.test.ts; per-car scenarios in *.scenario.ts)
+scripts/                    # headless tools and model prep (see above)
 ```
 
 ## Releases

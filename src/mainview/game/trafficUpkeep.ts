@@ -21,8 +21,10 @@ export interface TrafficEnv {
 export class TrafficUpkeep {
   private shadowAcc = 0
   suppressDir: 0 | 1 | -1 = 0
-  // Keep every car where it is: no recycling ahead of the player.
   holdAll = false
+  /** Rolling-race opponent: every other car stays cleared (parked far
+   * below, hidden, never respawned) until the race locks off. */
+  lockedOpp: Rival | null = null
   constructor(private env: TrafficEnv) {}
 
   update(dt: number, bp: { x: number; y: number; z: number }) {
@@ -31,6 +33,10 @@ export class TrafficUpkeep {
     const TRAFFIC_AHEAD = this.env.ahead
     const playerS = -bp.z
     for (const tc of trafficCars) {
+      if (this.lockedOpp && tc !== this.lockedOpp) {
+        if (tc.visual.group.visible) tc.visual.group.visible = false
+        continue
+      }
       const tp = tc.car.body.translation()
       const tS = -tp.z
       const tdir = tc.ai.profile.dir ?? 1
@@ -110,6 +116,10 @@ export class TrafficUpkeep {
         .sort((a, b) => a.d - b.d)
       for (const { i, d } of tranked) {
         const tc = trafficCars[i]
+        if (this.lockedOpp && tc !== this.lockedOpp) {
+          if (tc.visual.group.visible) tc.visual.group.visible = false
+          continue
+        }
         tc.visual.setCastShadow(d < shadowRange2(settingsRef.current))
 
         if (d > 193600) {

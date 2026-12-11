@@ -10,6 +10,11 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { DepthAOPass } from "./depthAO"
 import { SMAAPass } from "three/examples/jsm/postprocessing/SMAAPass.js"
 
+const GL_ERR_CHECK =
+  import.meta.env.DEV &&
+  typeof location !== "undefined" &&
+  location.search.includes("glerr")
+
 export type AAMode = "off" | "fxaa" | "smaa" | "msaa"
 export const AA_MODES: { id: AAMode; label: string }[] = [
   { id: "off", label: "Off" },
@@ -179,7 +184,7 @@ export class AntiAlias {
       c.addPass(this.upPass)
     }
     this.composer = c
-    if (import.meta.env.DEV) {
+    if (GL_ERR_CHECK) {
       const gl = this.renderer.getContext()
       for (const pass of c.passes) {
         const orig = pass.render.bind(pass)
@@ -230,7 +235,7 @@ export class AntiAlias {
           ? [keepSharp]
           : [...keepSharp]
     }
-    if (import.meta.env.DEV && !this.firstGlError) {
+    if (GL_ERR_CHECK && !this.firstGlError) {
       const pre = this.renderer.getContext().getError()
       if (pre) this.firstGlError = `before-frame -> ${pre}`
     }

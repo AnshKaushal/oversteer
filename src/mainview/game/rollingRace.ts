@@ -16,6 +16,25 @@ const MAX_GAP = 300
 const HINT_HOLD = 0.35
 const FULL_POTENTIAL_KMH = 1e9
 
+/**
+ * Drag setup (absolute Tuning values) applied to the OPPONENT for
+ * the countdown and the race: max power, shortest final drive for
+ * acceleration, max grip, full diff lock, minimum downforce/drag.
+ * The player's car is never modified — it races on its own settings.
+ */
+export const DRAG_TUNING = {
+  power: 1.3,
+  gearing: 1.15,
+  gripBias: 1.05,
+  diffLock: 2,
+  downforce: 0.5,
+}
+
+export interface RollingRaceHooks {
+  onStart?: (opp: Rival) => void
+  onEnd?: (opp: Rival) => void
+}
+
 function fwdOf(q: { x: number; y: number; z: number; w: number }) {
   const x = -2 * (q.x * q.z + q.w * q.y)
   const z = -(1 - 2 * (q.x * q.x + q.y * q.y))
@@ -37,7 +56,7 @@ export class RollingRace {
   private readonly el: HTMLDivElement
   private lastText = ""
 
-  constructor() {
+  constructor(private readonly hooks: RollingRaceHooks = {}) {
     const el = document.createElement("div")
     el.style.cssText =
       "position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:60;" +
@@ -95,16 +114,18 @@ export class RollingRace {
   }
 
   private end(msg: string) {
-    if (this.opp && this.saved) {
-      this.opp.ai.profile.cruiseKmh = this.saved.cruise
-      this.opp.ai.profile.aggression = this.saved.aggression
-      this.opp.ai.profile.reaction = this.saved.reaction
+    const opp = this.opp
+    if (opp && this.saved) {
+      opp.ai.profile.cruiseKmh = this.saved.cruise
+      opp.ai.profile.aggression = this.saved.aggression
+      opp.ai.profile.reaction = this.saved.reaction
     }
     this.phase = "idle"
     this.opp = null
     this.saved = null
     this.resultT = 3
     this.show(msg)
+    if (opp) this.hooks.onEnd?.(opp)
   }
 
   update(
@@ -147,6 +168,7 @@ export class RollingRace {
           this.phase = "count"
           this.count = COUNT_S
           this.hintCar = null
+          this.hooks.onStart?.(this.opp)
           return
         }
         if (this.resultT <= 0)
@@ -214,6 +236,7 @@ export class RollingRace {
   private goT = 0
 
   dispose() {
+    if (this.phase !== "idle") this.end("")
     this.el.remove()
   }
 }

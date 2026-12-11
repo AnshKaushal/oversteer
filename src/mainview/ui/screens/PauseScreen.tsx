@@ -27,7 +27,9 @@ export interface PauseScreenProps {
   restart: () => void
   quitToMenu: () => void
   setShowSettings: (v: boolean) => void
+  onOpenMap?: () => void
   gamepadNav?: boolean
+  suspendNav?: boolean
 }
 
 const ROW =
@@ -43,7 +45,9 @@ export function PauseScreen({
   restart,
   quitToMenu,
   setShowSettings,
+  onOpenMap,
   gamepadNav = true,
+  suspendNav = false,
 }: PauseScreenProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const [showControls, setShowControls] = useState(false)
@@ -55,7 +59,7 @@ export function PauseScreen({
     }
   }, [open])
   useMenuGamepadNav(
-    open && gamepadNav,
+    open && gamepadNav && !suspendNav,
     rootRef,
     confirm
       ? () => setConfirm(null)
@@ -63,7 +67,7 @@ export function PauseScreen({
         ? () => setShowControls(false)
         : resumeGame,
   )
-  useMenuKeyNav(open && !confirm, rootRef)
+  useMenuKeyNav(open && !confirm && !suspendNav, rootRef)
   const racing = race.active && !race.finished
   const guard = (kind: "restart" | "quit", run: () => void) => () =>
     racing ? setConfirm(kind) : run()
@@ -87,9 +91,14 @@ export function PauseScreen({
       hint: "",
       onClick: () => setShowControls((v) => !v),
     },
+    {
+      label: "Map",
+      hint: "",
+      onClick: onOpenMap!,
+    },
     { label: "Settings", hint: "", onClick: () => setShowSettings(true) },
     { label: "Main menu", hint: "", onClick: guard("quit", quitToMenu) },
-  ]
+  ].filter((it) => it.onClick)
 
   return (
     <Screen

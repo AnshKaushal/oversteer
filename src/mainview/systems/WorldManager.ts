@@ -1,4 +1,5 @@
 import type { ClearZone } from "./Airport"
+import type { MinimapSource } from "../maps/types"
 import { Puddles } from "./Puddles"
 import { makeHillGeometry } from "./Hills"
 import { StreetLights } from "./StreetLights"
@@ -140,6 +141,7 @@ export class WorldManager {
   streetLights: StreetLights | null = null
   streetLightsShown = true
   streetLightsPower = true
+  minimap?: MinimapSource
   fogEnabled = true
   fogIntensity = 1
   sunLight: THREE.DirectionalLight | null = null
@@ -380,7 +382,10 @@ export class WorldManager {
   hillRay = new THREE.Raycaster()
   get segRange() {
     const cap = Math.ceil(HILL_FADE_TO / this.segLen) + 2
-    return Math.min(cap, Math.max(5, Math.ceil(this.cullDistance / this.segLen) + 2))
+    return Math.min(
+      cap,
+      Math.max(5, Math.ceil(this.cullDistance / this.segLen) + 2),
+    )
   }
   readonly ROAD_RIB = RIB_DIV
   loader = createGLTFLoader()

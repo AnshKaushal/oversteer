@@ -82,7 +82,7 @@ const BUNDLES: Record<QualityPreset, Bundle> = {
     wetReflections: 25,
   },
   high: {
-    renderScale: 90,
+    renderScale: 100,
     upscaler: true,
     upscaleMode: "temporal",
     shadows: true,
@@ -96,7 +96,7 @@ const BUNDLES: Record<QualityPreset, Bundle> = {
     wetReflections: 40,
   },
   ultra: {
-    renderScale: 90,
+    renderScale: 100,
     upscaler: true,
     upscaleMode: "temporal",
     shadows: true,
@@ -112,9 +112,7 @@ const BUNDLES: Record<QualityPreset, Bundle> = {
 }
 
 export function autoCeiling(p: QualityPreset | undefined): number {
-  if (p === "low") return 60
-  if (p === "ultra") return BUNDLES.ultra.renderScale
-  return 100
+  return p === "low" ? 60 : 100
 }
 
 export function applyPreset(s: AppSettings, p: QualityPreset): AppSettings {
@@ -192,7 +190,7 @@ export class AutoQuality {
         return {
           renderScale: Math.max(
             AutoQuality.MIN_SCALE,
-            s.renderScale - SCALE_STEP,
+            s.renderScale - (p90 > budget * 1.3 ? SCALE_STEP * 2 : SCALE_STEP),
           ),
         }
       }

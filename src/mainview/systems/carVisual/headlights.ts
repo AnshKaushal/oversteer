@@ -189,6 +189,7 @@ export function setupHeadlights(
               targetMat.color.setHex(0xe8eaf0)
             if (!matName.startsWith("cars_lights") && matName !== "lights") {
               targetMat.transparent = true
+              targetMat.forceSinglePass = true
               targetMat.opacity = Math.min(wasOpacity, 0.7)
               targetMat.depthWrite = false
             }
@@ -305,6 +306,7 @@ export function setupHeadlights(
               targetMat.color.setHex(0xe8eaf0)
             if (!matName.startsWith("cars_lights") && matName !== "lights") {
               targetMat.transparent = true
+              targetMat.forceSinglePass = true
               targetMat.opacity = Math.min(wasOpacity, 0.7)
               targetMat.depthWrite = false
             }
@@ -390,7 +392,8 @@ export function hasHeadlights(this: CarVisual): boolean {
 export function setBrake(this: CarVisual, level: number) {
   if (this.brakeLights.length === 0 && this.lampChannels.length === 0) return
   const want =
-    level > (this.brakeLevel ? BRAKE_LAMP_THRESHOLD * 0.5 : BRAKE_LAMP_THRESHOLD * 2)
+    level >
+    (this.brakeLevel ? BRAKE_LAMP_THRESHOLD * 0.5 : BRAKE_LAMP_THRESHOLD * 2)
       ? 1
       : 0
   if (want === this.brakeLevel) return

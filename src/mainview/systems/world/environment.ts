@@ -29,7 +29,11 @@ export function syncDome(this: WorldManager, flash = 0) {
 
 export function withinFog(this: WorldManager, d: number): boolean {
   const fog = this.sceneRef?.fog
-  return !this.fogEnabled || !(fog instanceof THREE.Fog) || d < this.cullDistance * 1.02
+  return (
+    !this.fogEnabled ||
+    !(fog instanceof THREE.Fog) ||
+    d < this.cullDistance * 1.02
+  )
 }
 
 export function applyStars(this: WorldManager) {
