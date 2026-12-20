@@ -195,7 +195,7 @@ export function MultiplayerLobby({
   return (
     <Screen
       open={open}
-      className="pointer-events-auto absolute inset-0 z-50 overflow-y-auto bg-[#0a0a0a]/30 text-[#efefef]"
+      className="pointer-events-auto absolute inset-0 z-50 overflow-y-auto bg-[#0a0a0a] text-[#efefef]"
       from={{ autoAlpha: 0 }}
       to={{ duration: 0.4, ease: EASE.out }}
       exit={{ duration: 0.26, ease: EASE.in }}

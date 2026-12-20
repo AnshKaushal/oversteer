@@ -26,10 +26,19 @@ import {
   gearSpeeds,
   powerCurve,
   saveTuning,
-  useTuning,
 } from "../../data/tuning"
-import { TUNE_PRESETS, tuneEffects } from "../../data/tuningFx"
-import { ACCENT, BoardHeader, Label, MOD, Seg, accentFill, glass } from "./kit"
+import { TUNE_PRESETS } from "../../data/tuningFx"
+import {
+  ACCENT,
+  Board,
+  Label,
+  MOD,
+  Readout,
+  Seg,
+  accentFill,
+  glass,
+} from "./kit"
+import { useCarStats } from "./useCarStats"
 
 const mono = "tabular-nums"
 
@@ -290,33 +299,6 @@ function Delta({
   )
 }
 
-function Stat({
-  label,
-  value,
-  unit,
-  delta,
-}: {
-  label: string
-  value: string
-  unit: string
-  delta: React.ReactNode
-}) {
-  return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5">
-      <Label>{label}</Label>
-      <div className="flex items-baseline justify-between">
-        <span className={`${mono} text-[32px] leading-tight font-extrabold`}>
-          {value}
-          <span className="ml-1 text-[16px] font-semibold text-white/45">
-            {unit}
-          </span>
-        </span>
-        {delta}
-      </div>
-    </div>
-  )
-}
-
 function Gears({ car, t }: { car: CarSpec; t: Tuning }) {
   const tuned = gearSpeeds(car, t)
   const stock = gearSpeeds(car, STOCK_TUNING)
@@ -422,13 +404,9 @@ export function TuneBoard({
   car: CarSpec
   onDyno: () => void
 }) {
-  const t = useTuning(car.id)
+  const { tuning: t, fx, modified: dirty } = useCarStats(car.id)
   const update = (next: Tuning) => saveTuning(car.id, next)
-  const fx = useMemo(() => tuneEffects(car, t), [car, t])
   const [tab, setTab] = useState<Tab>("power")
-  const dirty = (Object.keys(STOCK_TUNING) as (keyof Tuning)[]).some(
-    (k) => Math.abs(t[k] - 1) > 0.004,
-  )
   const activePreset = TUNE_PRESETS.find((p) =>
     (Object.keys(p.t) as (keyof Tuning)[]).every(
       (k) => Math.abs(p.t[k] - t[k]) < 0.004,
@@ -438,10 +416,8 @@ export function TuneBoard({
     ROWS.some((r) => r.tab === x.id && Math.abs(t[r.key] - 1) > 0.004),
   ).map((x) => x.id)
   return (
-    <div className="flex h-full flex-col">
-      <style>{css}</style>
-      <BoardHeader
-        title="Tuning"
+    <Board
+      title="Tuning"
         flag={
           dirty && (
             <span
@@ -474,7 +450,8 @@ export function TuneBoard({
             ))}
           </div>
         }
-      />
+    >
+      <style>{css}</style>
       <div className="mt-4 grid min-h-0 flex-1 grid-cols-[1fr_372px] gap-5">
         <div className="flex flex-col justify-between">
           <Seg options={TABS} value={tab} onChange={setTab} dots={modTabs} />
@@ -489,11 +466,11 @@ export function TuneBoard({
         </div>
         <div className={`${glass} flex flex-col gap-2.5 p-4`}>
           <div className="grid grid-cols-2 gap-2">
-            <Stat
+            <Readout
               label="0–100 km/h"
               value={fx.zeroTo100.toFixed(2)}
               unit="s"
-              delta={
+              aside={
                 <Delta
                   value={fx.zeroTo100 - fx.stockZeroTo100}
                   unit="s"
@@ -502,11 +479,11 @@ export function TuneBoard({
                 />
               }
             />
-            <Stat
+            <Readout
               label="Top speed"
               value={`${Math.round(fx.topKmh)}`}
               unit="km/h"
-              delta={
+              aside={
                 <Delta
                   value={fx.topKmh - fx.stockTopKmh}
                   unit=""
@@ -515,11 +492,11 @@ export function TuneBoard({
                 />
               }
             />
-            <Stat
+            <Readout
               label="Power"
               value={`${Math.round(fx.powerHP)}`}
               unit="hp"
-              delta={
+              aside={
                 <Delta
                   value={fx.powerHP - fx.stockPowerHP}
                   unit=""
@@ -528,11 +505,10 @@ export function TuneBoard({
                 />
               }
             />
-            <Stat
+            <Readout
               label="Grip"
               value={`${fx.gripPct > 0 ? "+" : ""}${fx.gripPct.toFixed(1)}`}
               unit="%"
-              delta={null}
             />
           </div>
           <div className="flex items-center gap-3 px-1">
@@ -578,6 +554,6 @@ export function TuneBoard({
           </button>
         </div>
       </div>
-    </div>
+    </Board>
   )
 }

@@ -87,7 +87,9 @@ export function Screen({
 
   const slashKids = () =>
     Array.from(ref.current?.children ?? []).filter(
-      (c) => c !== slashRef.current?.parentElement,
+      (c) =>
+        c !== slashRef.current?.parentElement &&
+        !c.hasAttribute("data-screen-bg"),
     )
 
   useLayoutEffect(() => {

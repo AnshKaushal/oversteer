@@ -29,6 +29,40 @@ export function Label({
   )
 }
 
+export function Field({
+  label,
+  children,
+}: {
+  label: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div>
+      <Label>{label}</Label>
+      {children}
+    </div>
+  )
+}
+
+export function Board({
+  title,
+  right,
+  flag,
+  children,
+}: {
+  title: ReactNode
+  right?: ReactNode
+  flag?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="flex h-full flex-col">
+      <BoardHeader title={title} flag={flag} right={right} />
+      {children}
+    </div>
+  )
+}
+
 export function BoardHeader({
   title,
   right,
@@ -120,12 +154,18 @@ export function Readout({
   unit,
   tone,
   hero,
+  color,
+  sub,
+  aside,
 }: {
   label: string
   value: string
   unit?: string
   tone?: "mod"
   hero?: boolean
+  color?: string
+  sub?: string
+  aside?: ReactNode
 }) {
   return (
     <div
@@ -140,21 +180,31 @@ export function Readout({
       <Label>{label}</Label>
       <div
         className={`relative flex items-baseline gap-1.5 tabular-nums ${
+          aside ? "justify-between" : ""
+        } ${
           hero
             ? "text-6xl leading-[1] font-black italic"
             : "text-[38px] font-extrabold leading-[1.05]"
         }`}
-        style={tone === "mod" ? { color: MOD } : undefined}
+        style={
+          tone === "mod" ? { color: MOD } : color ? { color } : undefined
+        }
       >
-        {value}
-        {unit && (
-          <span
-            className={`font-semibold text-white/45 ${hero ? "text-[24px]" : "text-[17px]"}`}
-          >
-            {unit}
-          </span>
-        )}
+        <span className="flex items-baseline gap-1.5">
+          {value}
+          {unit && (
+            <span
+              className={`font-semibold text-white/45 ${hero ? "text-[24px]" : "text-[17px]"}`}
+            >
+              {unit}
+            </span>
+          )}
+        </span>
+        {aside}
       </div>
+      {sub && (
+        <div className="text-lg tabular-nums text-white/35">{sub}</div>
+      )}
     </div>
   )
 }

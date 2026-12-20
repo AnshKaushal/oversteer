@@ -1,13 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
+import { useEffect, useMemo } from "react"
 import { Minus, Plus, Play, Square, SlidersHorizontal } from "lucide-react"
 import { getCar } from "../../data/cars"
 import { enginePeaks } from "../../physics/vehicle/components/Engine"
 import { dyno, useDyno, type DynoPoint } from "../../systems/dyno"
-import { setBoardElement } from "../../systems/garageBoard"
-import { setFocus } from "../../systems/garageFocus"
 import type { CarTelemetry } from "../../physics/vehicle/Vehicle"
 import { SingleDialDashboard } from "../dashboard/SingleDialDashboard"
-import { ACCENT, accentFill, glass } from "./kit"
+import { ACCENT, Readout, accentFill, glass } from "./kit"
 
 const POWER = ACCENT
 const TORQUE = "#ffffff"
@@ -146,38 +144,6 @@ function Graph({
   )
 }
 
-function Big({
-  label,
-  value,
-  unit,
-  sub,
-  color,
-}: {
-  label: string
-  value: string
-  unit: string
-  sub?: string
-  color?: string
-}) {
-  return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.04] px-3.5 py-2">
-      <div className="text-lg font-semibold uppercase tracking-[0.12em] text-white/45">
-        {label}
-      </div>
-      <div className="flex items-baseline gap-1.5">
-        <span
-          className="text-[40px] leading-tight font-extrabold tabular-nums"
-          style={{ color }}
-        >
-          {value}
-        </span>
-        <span className="text-[16px] font-semibold text-white/45">{unit}</span>
-      </div>
-      {sub && <div className="text-lg tabular-nums text-white/35">{sub}</div>}
-    </div>
-  )
-}
-
 const peakOf = (pts: DynoPoint[] | null, k: "hp" | "nm") =>
   pts && pts.length ? Math.max(...pts.map((p) => p[k])) : null
 
@@ -186,13 +152,14 @@ const vs = (v: number, prev: number | null) =>
     ? ""
     : ` · ${v > prev ? "+" : "−"}${Math.abs(Math.round(v - prev))}`
 
-export function DynoHud({ carName }: { carName: string }) {
+export function DynoHud({
+  carName,
+  onOpenTune,
+}: {
+  carName: string
+  onOpenTune: () => void
+}) {
   const s = useDyno()
-  const ref = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    setBoardElement("dyno", ref.current)
-    return () => setBoardElement("dyno", null)
-  }, [])
   useEffect(() => {
     let thr = 0
     let brk = 0
@@ -278,8 +245,7 @@ export function DynoHud({ carName }: { carName: string }) {
     "flex h-8 w-8 items-center justify-center rounded-md text-white transition hover:bg-white/[0.12] disabled:opacity-30"
   return (
     <div
-      ref={ref}
-      className="pointer-events-auto absolute bottom-10 left-1/2 z-[95] w-[min(1180px,94vw)] rounded-2xl border border-white/15 p-5 text-white shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+      className="pointer-events-auto absolute bottom-10 left-1/2 z-[95] w-[min(1180px,94vw)] -translate-x-1/2 rounded-2xl border border-white/15 p-5 text-white shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl"
       style={{
         animation: "dynoIn .5s .7s both cubic-bezier(.2,.8,.2,1)",
         background: "rgba(10,10,10,0.94)",
@@ -331,7 +297,7 @@ export function DynoHud({ carName }: { carName: string }) {
           >
             Manual
           </button>
-          <button onClick={() => setFocus("tune")} className={ghost}>
+          <button onClick={onOpenTune} className={ghost}>
             <SlidersHorizontal size={14} />
             Tuning
           </button>
@@ -378,14 +344,14 @@ export function DynoHud({ carName }: { carName: string }) {
         <div className="flex flex-col gap-2.5">
           {s.peakHp && s.peakNm ? (
             <>
-              <Big
+              <Readout
                 label="Peak power"
                 value={Math.round(s.peakHp.v).toLocaleString()}
                 unit="hp"
                 color={POWER}
                 sub={`${Math.round(s.peakHp.rpm).toLocaleString()} rpm${vs(s.peakHp.v, prevHp)}`}
               />
-              <Big
+              <Readout
                 label="Peak torque"
                 value={Math.round(s.peakNm.v).toLocaleString()}
                 unit="Nm"
@@ -395,13 +361,13 @@ export function DynoHud({ carName }: { carName: string }) {
             </>
           ) : (
             <>
-              <Big
+              <Readout
                 label="Power"
                 value={Math.round(s.hp).toLocaleString()}
                 unit="hp"
                 color={POWER}
               />
-              <Big
+              <Readout
                 label="Torque"
                 value={Math.round(s.nm).toLocaleString()}
                 unit="Nm"

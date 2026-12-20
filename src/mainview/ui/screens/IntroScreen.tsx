@@ -18,9 +18,9 @@ import {
   DIALOG_TEXT,
   DIALOG_TITLE,
 } from "../dialogStyle"
+import CRTWarp from "../CRTWrap"
 
 const ACCENT = "#51a7d5"
-const INK = "#080a0f"
 
 type CardDef = { label: string; note: string; onClick: () => void }
 
@@ -40,9 +40,8 @@ function MenuCards({ defs }: { defs: CardDef[] }) {
         scale: on ? 1.04 : dim ? 0.96 : 1,
         opacity: dim ? 0.4 : 1,
         filter: dim ? "blur(5px)" : "blur(0px)",
-        backgroundColor: on ? ACCENT : "rgba(255,255,255,0.05)",
-        borderColor: on ? ACCENT : "rgba(255,255,255,0.14)",
-        color: on ? INK : "#ffffff",
+        backgroundColor: on ? "transparent" : "rgba(255,255,255,0.10)",
+        borderColor: on ? ACCENT : "rgba(255,255,255,0.75)",
         duration,
         ease: EASE.soft,
         overwrite: "auto",
@@ -89,7 +88,7 @@ function MenuCards({ defs }: { defs: CardDef[] }) {
             onPointerDown={() => press(i, true)}
             onPointerUp={() => press(i, false)}
             onPointerCancel={() => press(i, false)}
-            className="flex w-full h-36! flex-col items-start justify-end border-2 p-5 text-left rounded-2xl outline-none will-change-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white md:p-8"
+            className="flex w-full h-36! flex-col items-start justify-end border-2 text-white p-5 text-left rounded-2xl outline-none will-change-transform focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white md:p-8"
             style={{ height: "clamp(150px, 26vh, 280px)" }}
           >
             <span className="origin-bottom-left text-[clamp(22px,2.3vw,44px)] font-extrabold uppercase italic leading-none">
@@ -123,7 +122,7 @@ export function IntroScreen({
   return (
     <Screen
       open={open}
-      className="absolute inset-0 z-[70] bg-[#0a0a0a]/20 p-6 md:p-10 w-full"
+      className="absolute inset-0 z-[70] w-full"
       from={{ autoAlpha: 0 }}
       to={{ duration: 0.5 }}
       exit={{ duration: 0.45, ease: EASE.in }}
@@ -143,34 +142,49 @@ export function IntroScreen({
         },
       ]}
     >
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "linear-gradient(0deg, rgba(8,10,15,0.8) 0%, rgba(8,10,15,0.35) 45%, rgba(8,10,15,0) 100%)",
-        }}
-      />
+      <div className="relative w-full h-full" data-screen-bg>
+        <CRTWarp
+          color="#c755f7"
+          backgroundColor="#120f17"
+          mask="aperture"
+          curvature={0.25}
+          persistence={0.4}
+          lightMode={false}
+          speed={0.5}
+          variation={0}
+          waveAmplitude={0.3}
+          waveFrequency={2.5}
+          levels={3}
+          columns={80}
+          corners={0}
+          scanlineStrength={0.6}
+          scanlineFrequency={200}
+          maskStrength={0.3}
+          bloom={1.5}
+          bloomRadius={1}
+          rgbShift={0.003}
+          noise={0.1}
+          flicker={0.15}
+          interference={0.2}
+          vignette={0.3}
+          brightness={1}
+          intro
+          mouseReact={false}
+          mouseStrength={0.5}
+          changeOnClick={false}
+          dpr={2}
+          paused={false}
+        />
+      </div>
       <div ref={rootRef} className="absolute inset-0">
-        <span className="pointer-events-none absolute left-5 top-5 h-5 w-5 border-l-2 border-t-2 border-white/30 md:left-8 md:top-8" />
-        <span className="pointer-events-none absolute right-5 top-5 h-5 w-5 border-r-2 border-t-2 border-white/30 md:right-8 md:top-8" />
-        <span className="pointer-events-none absolute bottom-5 left-5 h-5 w-5 border-b-2 border-l-2 border-white/30 md:bottom-8 md:left-8" />
-        <span className="pointer-events-none absolute bottom-5 right-5 h-5 w-5 border-b-2 border-r-2 border-white/30 md:bottom-8 md:right-8" />
-
         <div className="relative flex h-full w-full flex-col justify-between px-8 pb-16 pt-[16vh] md:px-28 md:pb-20">
           <div data-intro-title className="relative text-center">
             <h1
-              className="m-0 text-[clamp(56px,10.4vw,200px)] font-black uppercase italic leading-[0.9] tracking-[-0.05em] text-transparent"
-              style={{ WebkitTextStroke: `3px ${ACCENT}` }}
+              className="m-0 text-[clamp(56px,10.4vw,200px)] font-black uppercase italic leading-[0.9] tracking-[-0.05em] text-white"
+              style={{ WebkitTextStroke: `4px ${ACCENT}` }}
             >
               OverSteer
             </h1>
-            <div
-              aria-hidden
-              className="absolute inset-0 text-[clamp(56px,10.4vw,200px)] font-black uppercase italic leading-[0.9] tracking-[-0.05em] text-white"
-              style={{ clipPath: "inset(0 0 52% 0)" }}
-            >
-              OverSteer
-            </div>
           </div>
 
           <MenuCards

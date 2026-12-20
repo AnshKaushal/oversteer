@@ -46,6 +46,7 @@ export interface DynoState {
   hp: number
   whp: number
   throttle: number
+  brake: number
   boost: number
   speedKmh: number
   t: number
@@ -70,6 +71,7 @@ const blank = (): DynoState => ({
   hp: 0,
   whp: 0,
   throttle: 0,
+  brake: 0,
   boost: 0,
   speedKmh: 0,
   t: 0,
@@ -383,6 +385,7 @@ export const dyno = {
       state.rpm += (idle - state.rpm) * Math.min(1, dtReal * 4)
       state.speedKmh = omega * car.physics.wheels.radius * 3.6
       state.hp = state.nm = state.whp = state.throttle = 0
+      state.brake = effBrake()
       emit()
       return
     }
@@ -537,6 +540,7 @@ export const dyno = {
       state.hp = hp
       state.whp = hp * eff
       state.throttle = throttle
+      state.brake = phase === "manual" ? effBrake() : 0
       state.boost = eng.boost
       state.speedKmh = omega * p.wheels.radius * 3.6
       state.t += STEP

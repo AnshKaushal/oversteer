@@ -1,6 +1,5 @@
 import { photoState, setPhotoFov, requestPhoto } from "./game/photoMode"
 import { useMapSelection } from "./app/useMapSelection"
-import { setDynoCoverHook } from "./systems/garageFocus"
 import { useGarage } from "./app/useGarage"
 import { ClockHud } from "./ui/ClockHud"
 import { configureSky, restoreClock, skyClock } from "./systems/sky/SkyClock"
@@ -340,9 +339,11 @@ export default function App() {
   const coverMinMs = useRef(0)
   const coverUntil = useRef(0)
   const startingPlayRef = useRef(false)
+  const switchingRef = useRef(false)
   const releaseWipe = () => {
     const done = () => {
       startingPlayRef.current = false
+      switchingRef.current = false
       setWipeBusy(false)
     }
     const wait = coverUntil.current - performance.now()
@@ -357,20 +358,27 @@ export default function App() {
     setWipeBusy(true)
     setWipe((w) => ({ token: (w?.token ?? 0) + 1, label, red }))
   }
-  const coverRef = useRef(cover)
-  coverRef.current = cover
-  useEffect(() => {
-    setDynoCoverHook((apply) => {
-      if (startedRef.current) return apply()
-      coverRef.current("", false, apply)
-    })
-    return () => setDynoCoverHook(null)
-  }, [])
   const onCovered = () => {
     const fn = coverFn.current
     coverFn.current = null
     coverUntil.current = performance.now() + coverMinMs.current
     fn?.()
+  }
+  // Menu-screen switches flip state only while the wipe fully covers the
+  // screen (plus a short hold so the incoming screen's CRT is opaque
+  // before the wipe fades), so the 3D scene never flashes between screens.
+  const switchTo = (fn: () => void) => {
+    if (switchingRef.current || wipeBusy || startingPlayRef.current) return
+    switchingRef.current = true
+    cover(
+      "",
+      false,
+      () => {
+        fn()
+        releaseWipe()
+      },
+      400,
+    )
   }
   const sessionTimer = useRef(0)
   const raceLiveRef = useRef(false)
@@ -494,7 +502,6 @@ export default function App() {
   }
 
   const handleStartFreeDrive = () => {
-    setShowMultiplayerLobby(false)
     startGame()
   }
 
@@ -549,6 +556,7 @@ export default function App() {
       "FREE ROAM",
       false,
       () => {
+        setShowMultiplayerLobby(false)
         if (!startedRef.current && !loadingRef.current && !error) {
           startedRef.current = true
           if (garageApiRef.current?.enterFreeRoam(mapIdRef.current)) {
@@ -817,11 +825,6 @@ export default function App() {
     <div
       className={`relative w-screen h-screen overflow-hidden bg-black ${started && !paused && !race.finished ? "cursor-none" : ""} ${hideUi && started && !paused ? "[&>*:not([data-game-mount])]:!hidden" : ""}`}
     >
-      {}
-      <div
-        id="garage-boards"
-        className="pointer-events-none absolute inset-0 isolate z-0 overflow-hidden"
-      />
       <div
         ref={mountRef}
         data-game-mount
@@ -950,10 +953,15 @@ export default function App() {
           }
           onFreeDrive={startGame}
           onStartRace={startRace}
-          onOpenMultiplayer={() => setShowMultiplayerLobby(true)}
-          onOpenSettings={() => setShowSettings(true)}
-          onBack={() => setShowIntro(true)}
+          onOpenMultiplayer={() =>
+            switchTo(() => setShowMultiplayerLobby(true))
+          }
+          onOpenSettings={() => switchTo(() => setShowSettings(true))}
+          onBack={() => switchTo(() => setShowIntro(true))}
           gamepadNav={!showSettings && !showMultiplayerLobby}
+          bloom={settings.bloom ?? 0}
+          ao={settings.ambientOcclusion ?? 0}
+          aaMode={settings.antiAliasing ?? "smaa"}
           timeOfDay={timeOfDay}
           onTimeOfDay={applyTimeOfDay}
         />
@@ -964,7 +972,7 @@ export default function App() {
         open={showSettings}
         settings={settings}
         onUpdateSettings={handleUpdateSettings}
-        onClose={() => setShowSettings(false)}
+        onClose={() => switchTo(() => setShowSettings(false))}
       />
       {lobbyVisible && (
         <MultiplayerLobby
@@ -1017,10 +1025,12 @@ export default function App() {
           traffic={trafficLevel}
           onTraffic={selectTraffic}
           joinError={joinError}
-          onBack={() => {
-            setJoinError(null)
-            setShowMultiplayerLobby(false)
-          }}
+          onBack={() =>
+            switchTo(() => {
+              setJoinError(null)
+              setShowMultiplayerLobby(false)
+            })
+          }
         />
       )}
       {resultsVisible && (
@@ -1051,7 +1061,9 @@ export default function App() {
           resumeGame={resumeGame}
           restart={restart}
           quitToMenu={quitToMenu}
-          setShowSettings={setShowSettings}
+          setShowSettings={(v) => {
+            if (v) switchTo(() => setShowSettings(true))
+          }}
           onOpenMap={
             mapFeatures.minimap ? () => setMapOverlayOpen(true) : undefined
           }
@@ -1066,8 +1078,8 @@ export default function App() {
         <IntroScreen
           open={introOn}
           gamepadNav={!showSettings}
-          onEnter={() => setShowIntro(false)}
-          onOptions={() => setShowSettings(true)}
+          onEnter={() => switchTo(() => setShowIntro(false))}
+          onOptions={() => switchTo(() => setShowSettings(true))}
         />
       )}
       <Wipe

@@ -1,6 +1,4 @@
-import { useMemo } from "react"
 import { ArrowUpRight, LoaderPinwheel, Swords } from "lucide-react"
-import { enginePeaks } from "../../physics/vehicle/components/Engine"
 import {
   RACE_COUNTS,
   RACE_DISTANCES_KM,
@@ -17,31 +15,26 @@ import {
   weatherOf,
 } from "../../constants/timeOfDay"
 import type { CarDefinition } from "../../data/schema"
-import { useTuning } from "../../data/tuning"
-import { tunedStats } from "../../data/tuningFx"
 import type { GarageSceneProps } from "./GarageScene"
-import { BoardHeader, Label, MOD, Readout, Seg, Token, glass } from "./kit"
+import { Board, Field, MOD, Readout, Seg, Token, glass } from "./kit"
+import { useCarStats } from "./useCarStats"
 
 export function SpecsBoard({ car }: { car: CarDefinition }) {
-  const tuning = useTuning(car.id)
-  const stats = useMemo(() => tunedStats(car, tuning), [car, tuning])
-  const peaks = useMemo(() => enginePeaks(car.physics.engine), [car])
-  const modified = Object.values(tuning).some((v) => Math.abs(v - 1) > 0.004)
+  const { fx: stats, peaks, modified } = useCarStats(car.id)
   return (
-    <div className="flex h-full flex-col">
-      <BoardHeader
-        title={car.name}
-        flag={
-          modified && (
-            <span
-              className="ml-1 rounded-md px-2 py-0.5 text-lg font-extrabold tracking-[0.08em] text-[#080a0f] uppercase"
-              style={{ background: MOD }}
-            >
-              Tuned
-            </span>
-          )
-        }
-      />
+    <Board
+      title={car.name}
+      flag={
+        modified && (
+          <span
+            className="ml-1 rounded-md px-2 py-0.5 text-lg font-extrabold tracking-[0.08em] text-[#080a0f] uppercase"
+            style={{ background: MOD }}
+          >
+            Tuned
+          </span>
+        )
+      }
+    >
       <div className="mt-4 grid flex-1 grid-cols-[1.1fr_1fr] gap-3">
         <div className="flex">
           <div className="flex-1 [&>div]:h-full [&>div]:flex [&>div]:flex-col [&>div]:justify-center">
@@ -92,28 +85,25 @@ export function SpecsBoard({ car }: { car: CarDefinition }) {
           </span>
         ))}
       </div>
-    </div>
+    </Board>
   )
 }
 
 export function RaceBoard(p: GarageSceneProps) {
   return (
-    <div className="flex h-full flex-col">
-      <BoardHeader title="Race setup" />
+    <Board title="Race setup">
       <div className="mt-4 grid flex-1 grid-cols-2 gap-4">
         <div className={`${glass} flex flex-col gap-3 p-4`}>
           {p.racesEnabled && (
             <>
-              <div>
-                <Label>Rivals</Label>
+              <Field label="Rivals">
                 <Seg
                   options={RACE_COUNTS.map((n) => ({ id: n, label: n }))}
                   value={p.rivals as (typeof RACE_COUNTS)[number]}
                   onChange={p.onRivals}
                 />
-              </div>
-              <div>
-                <Label>{p.lapMode ? "Laps" : "Distance"}</Label>
+              </Field>
+              <Field label={p.lapMode ? "Laps" : "Distance"}>
                 <Seg
                   options={RACE_DISTANCES_KM.map((km) => ({
                     id: km,
@@ -124,19 +114,22 @@ export function RaceBoard(p: GarageSceneProps) {
                   value={p.distanceKm as (typeof RACE_DISTANCES_KM)[number]}
                   onChange={p.onDistance}
                 />
-              </div>
+              </Field>
             </>
           )}
           {p.trafficEnabled && (
-            <div>
-              <Label>
-                Free-roam traffic
-                <span className="ml-2 normal-case tracking-normal text-white/35">
-                  {p.traffic === "off"
-                    ? "Empty roads"
-                    : `${trafficCountFor(p.traffic)} cruisers`}
-                </span>
-              </Label>
+            <Field
+              label={
+                <>
+                  Free-roam traffic
+                  <span className="ml-2 normal-case tracking-normal text-white/35">
+                    {p.traffic === "off"
+                      ? "Empty roads"
+                      : `${trafficCountFor(p.traffic)} cruisers`}
+                  </span>
+                </>
+              }
+            >
               <Seg
                 options={TRAFFIC_OPTIONS.map((o) => ({
                   id: o.id,
@@ -145,10 +138,9 @@ export function RaceBoard(p: GarageSceneProps) {
                 value={p.traffic}
                 onChange={p.onTraffic}
               />
-            </div>
+            </Field>
           )}
-          <div>
-            <Label>Time of day</Label>
+          <Field label="Time of day">
             <Seg
               options={DAY_PHASES.map((ph) => ({
                 id: ph,
@@ -159,9 +151,8 @@ export function RaceBoard(p: GarageSceneProps) {
                 p.onTimeOfDay(composeMode(ph, weatherOf(p.timeOfDay ?? "day")))
               }
             />
-          </div>
-          <div>
-            <Label>Weather</Label>
+          </Field>
+          <Field label="Weather">
             <Seg
               options={SKY_WEATHERS.map((w) => ({
                 id: w,
@@ -172,12 +163,11 @@ export function RaceBoard(p: GarageSceneProps) {
                 p.onTimeOfDay(composeMode(phaseOf(p.timeOfDay ?? "day"), w))
               }
             />
-          </div>
+          </Field>
         </div>
         <div className={`${glass} flex flex-col gap-3 p-4`}>
           {p.racesEnabled && (
-            <div>
-              <Label>Opponent cars · tap to toggle</Label>
+            <Field label="Opponent cars · tap to toggle">
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {p.cars.map((c) => (
                   <Token
@@ -189,14 +179,14 @@ export function RaceBoard(p: GarageSceneProps) {
                   </Token>
                 ))}
               </div>
-            </div>
+            </Field>
           )}
           <div className="no-scrollbar max-h-[190px] overflow-y-auto">
             {p.mapPicker}
           </div>
         </div>
       </div>
-    </div>
+    </Board>
   )
 }
 
@@ -230,8 +220,7 @@ function Action({
 
 export function DriveBoard(p: GarageSceneProps) {
   return (
-    <div className="flex h-full flex-col">
-      <BoardHeader title="Drive" />
+    <Board title="Drive">
       <div className="mt-5 flex flex-1 flex-col justify-center gap-3">
         {p.racesEnabled && (
           <Action
@@ -251,6 +240,6 @@ export function DriveBoard(p: GarageSceneProps) {
           Free roam
         </Action>
       </div>
-    </div>
+    </Board>
   )
 }

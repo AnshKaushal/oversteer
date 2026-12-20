@@ -73,14 +73,6 @@ import type {} from "../systems/net/types"
 import type * as RAPIER from "@dimforge/rapier3d-compat"
 import { WORLD } from "../data/world"
 import { getCar } from "../data/cars"
-import { Garage } from "../systems/Garage"
-import {
-  placeSurface,
-  resolvePills,
-  pointerOverOpenBoard,
-} from "../systems/garageBoard"
-import { SURFACES } from "../systems/garageSurfaces"
-import { dynoSnap, getFocus } from "../systems/garageFocus"
 import { dyno } from "../systems/dyno"
 
 import {
@@ -131,6 +123,8 @@ export function startSession(ctx: SessionCtx): () => void {
     setSpeedLines,
     settingsRef,
     showIntroRef,
+    showLobbyRef,
+    showSettingsRef,
     startGame,
     startedRef,
     timeOfDayRef,
@@ -187,7 +181,6 @@ export function startSession(ctx: SessionCtx): () => void {
         const bootBase = import.meta.env.BASE_URL || "./"
         prefetchModels(bootBase.endsWith("/") ? bootBase : bootBase + "/", [
           getCar(carIdRef.current).modelFile ?? "bmw_m3.glb",
-          "garage.glb",
           "street_light.glb",
         ])
       }
@@ -415,36 +408,6 @@ export function startSession(ctx: SessionCtx): () => void {
         return
       }
       scene.add(visual.group)
-      let garage: Garage | null = null
-      if (!startedRef.current) {
-        try {
-          garage = await Garage.load(baseUrl)
-          if (disposed) {
-            garage.dispose()
-            try {
-              world.free()
-            } catch {}
-            return
-          }
-          const gq = body.rotation()
-          const gf = new THREE.Vector3(0, 0, -1).applyQuaternion(
-            new THREE.Quaternion(gq.x, gq.y, gq.z, gq.w),
-          )
-          garage.place(playerX, playerZ, gf, (x, z) => wm.terrainHeightAt(x, z))
-          scene.add(garage.group)
-          rain.setShelter(garage.shelters)
-        } catch (e) {
-          console.warn("garage failed to load, using orbit camera", e)
-          garage = null
-        }
-      }
-      const leaveGarage = () => {
-        visual.group.scale.setScalar(1)
-        garage?.dispose()
-        garage = null
-        rig.garage = null
-        rain.setShelter(null)
-      }
       {
         let showToken = 0
         garageApiRef.current = {
@@ -494,20 +457,19 @@ export function startSession(ctx: SessionCtx): () => void {
             }
           },
           enterFreeRoam: (mapId: string) => {
-            if (disposed || !garage || !startedRef.current) return false
+            if (disposed || !startedRef.current) return false
             if (carStale()) return false
             if (mapId !== "highway" || raceActive || isNetRace) return false
-            if (dyno.active || getFocus() === "dyno") return false
-            leaveGarage()
+            if (dyno.active) return false
             void spawnTrafficLater?.()
             return true
           },
           enterRace: async (mapId: string) => {
-            if (disposed || !garage || startedRef.current) return false
+            if (disposed || startedRef.current) return false
             if (carStale()) return false
             if (mapId !== "highway" || !map.map.features.races) return false
             if (raceActive || isNetRace || net?.roomId) return false
-            if (dyno.active || getFocus() === "dyno") return false
+            if (dyno.active) return false
             if (!raceSetupRef.current) return false
             const rb = buildRaceSetup({
               R,
@@ -581,7 +543,6 @@ export function startSession(ctx: SessionCtx): () => void {
             playerFinishTime = null
             playerProgress = 0
             playerDoneT = 0
-            leaveGarage()
             startedRef.current = true
             return true
           },
@@ -780,14 +741,12 @@ export function startSession(ctx: SessionCtx): () => void {
       let skyApplyAcc = 0
       let skySaveAcc = 0
       let lampsShown = skyClock.state.lamps
-      const boardPts: THREE.Vector3[] = []
       let padAbsApplied = false
       const e0 = { lastMovementX: 0, lastMovementY: 0 }
       const rig = new CameraRig(
         { camera, input, wm, playerDef, e0, ctx },
         startX,
       )
-      rig.garage = garage
       const lock = createPointerLock({
         ctx,
         dom: renderer!.domElement,
@@ -827,23 +786,6 @@ export function startSession(ctx: SessionCtx): () => void {
             false,
             fx(),
           )
-          if (garage) {
-            const gg = garage.group
-            gg.visible = false
-            try {
-              aa.render(
-                settingsRef.current.antiAliasing ?? "smaa",
-                airplaneCamActive ? 0 : (settingsRef.current.motionBlur ?? 0),
-                sharpRoots(),
-                1,
-                false,
-                fx(),
-              )
-            } finally {
-              gg.visible = true
-            }
-            mark("in-game variants compiled")
-          }
         } catch (e) {
           console.warn("warm-up render failed", e)
         }
@@ -1026,8 +968,9 @@ export function startSession(ctx: SessionCtx): () => void {
         if (
           !startedRef.current &&
           !showIntroRef.current &&
-          inp.startPressed &&
-          !(garage && input.padConnected)
+          !showSettingsRef.current &&
+          !showLobbyRef.current &&
+          inp.startPressed
         )
           startGame()
         if (startedRef.current && inp.pausePressed) {
@@ -1385,17 +1328,6 @@ export function startSession(ctx: SessionCtx): () => void {
           }
         }
         syncVisual(visual, car, dt, gridLocked)
-        if (garage && !startedRef.current) {
-          dyno.tick(dt)
-          if (dynoSnap.pending && dyno.active === (getFocus() === "dyno")) {
-            dynoSnap.pending = false
-            garage.snapDynoLift()
-            rig.snapGarageCamera()
-            dynoSnap.release = 3
-          }
-          garage.updateDyno(visual, dyno.visual(), dt)
-          garage.holdCar(visual)
-        }
         playerIgnOn = t?.ignitionOn ?? true
         visual.setPower(
           electricalPower(
@@ -1839,35 +1771,6 @@ export function startSession(ctx: SessionCtx): () => void {
             setSpeedLines(0, 0)
           }
         }
-        if (dynoSnap.release > 0 && --dynoSnap.release === 0) setLoading(false)
-
-        if (garage && !startedRef.current) {
-          const focused = getFocus()
-          for (const sf of SURFACES) {
-            const bn = garage.surfaceCorners(sf.id, boardPts)
-            const shown = placeSurface(
-              sf.id,
-              boardPts,
-              bn,
-              camera,
-              renderer!.domElement.clientWidth,
-              renderer!.domElement.clientHeight,
-              !focused,
-            )
-            const hole = garage.holes.get(sf.id)
-            if (hole) hole.visible = shown
-          }
-          resolvePills(
-            renderer!.domElement.clientWidth,
-            renderer!.domElement.clientHeight,
-          )
-          renderer!.domElement.style.pointerEvents =
-            (focused && focused !== "dyno") ||
-            (!focused && pointerOverOpenBoard())
-              ? "none"
-              : "auto"
-        }
-
         spike.ph("camera+misc")
         const renderT0 = performance.now()
         gpuTimer.begin()
@@ -1981,7 +1884,6 @@ export function startSession(ctx: SessionCtx): () => void {
       ;(mount as any)._cleanup = () => {
         minimapState.source = null
         garageApiRef.current = null
-        garage?.dispose()
         skyEnv.dispose()
         window.removeEventListener("resize", onResize)
         hud.dispose()
