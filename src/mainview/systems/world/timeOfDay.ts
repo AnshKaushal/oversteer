@@ -1,4 +1,4 @@
-import { coarseTexel } from "../shadowCache"
+import { coarseTexel } from "../shadowSnap"
 import { shadowTuning } from "../shadowTuning"
 import type { ClearZone } from "../Airport"
 import * as THREE from "three"

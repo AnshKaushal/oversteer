@@ -1,3 +1,4 @@
+import "./lib/fakeWindow"
 import * as THREE from "three"
 import {
   initPhysics,
@@ -12,6 +13,7 @@ import {
   EXTRAP_MAX_MS,
   SNAPSHOT_CAP,
 } from "../src/mainview/systems/net/SnapshotBuffer"
+import { NET } from "../src/mainview/data/net"
 import { validateStatePacket } from "../src/mainview/systems/net/stateProtocol"
 import { PeerSessionTracker } from "../src/mainview/systems/net/stateProtocol"
 import { getNetDiagSnapshot } from "../src/mainview/systems/net/NetDiagnostics"
@@ -418,7 +420,7 @@ function snap(
     type: "HELLO",
     senderId: "qp",
     t: Date.now(),
-    payload: { name: "q", color: 1, session: "B", proto: 2 },
+    payload: { name: "q", color: 1, session: "B", proto: NET.protocolVersion },
   })
   H(pkt("B", 0, 500))
   car()?.drive(1 / 120)

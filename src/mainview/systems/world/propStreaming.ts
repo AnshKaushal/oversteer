@@ -14,7 +14,6 @@ export function addFarTwin(this: WorldManager, pv: PropVariant) {
     propMaterial(),
     cap,
   )
-  far.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   for (let i = 0; i < cap; i++) far.setMatrixAt(i, ZERO_M)
   far.count = 0
   far.castShadow = false

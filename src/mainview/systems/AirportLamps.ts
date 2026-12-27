@@ -1,3 +1,11 @@
+import { Sprite, SpriteNodeMaterial } from "three/webgpu"
+import {
+  uniform,
+  instancedBufferAttribute,
+  instancedDynamicBufferAttribute,
+  texture,
+  vec4,
+} from "three/tsl"
 import { fadeWithFog } from "./fogFade"
 import * as THREE from "three"
 
@@ -23,9 +31,9 @@ export class LampSet {
   private readonly level: Float32Array
   private readonly lens: THREE.InstancedMesh
   private readonly lensColor = new THREE.Color()
-  private readonly halo: THREE.Points
-  private readonly haloMat: THREE.PointsMaterial
-  private readonly haloColors: THREE.BufferAttribute
+  private readonly halo: Sprite
+  private readonly haloMat: SpriteNodeMaterial
+  private readonly haloColors: THREE.InstancedBufferAttribute
   private readonly pool: THREE.InstancedMesh | null
   private readonly poolMat: THREE.MeshBasicMaterial | null
   private readonly poolIdx: number[] = []
@@ -115,24 +123,34 @@ export class LampSet {
     for (let i = 0; i < n; i++)
       hpos[i * 3 + 1] = Math.max(hpos[i * 3 + 1], o.radius(i) * 0.7 + 0.05)
     const hg = new THREE.BufferGeometry()
-    hg.setAttribute("position", new THREE.BufferAttribute(hpos, 3))
-    this.haloColors = new THREE.BufferAttribute(o.col.slice(), 3)
+    hg.setAttribute("position", new THREE.InstancedBufferAttribute(hpos, 3))
+    this.haloColors = new THREE.InstancedBufferAttribute(o.col.slice(), 3)
     hg.setAttribute("color", this.haloColors)
     this.geoms.push(hg)
     let rs = 0
     for (let i = 0; i < n; i++) rs += o.radius(i)
-    this.haloMat = new THREE.PointsMaterial({
-      size: Math.max(0.5, (rs / Math.max(1, n)) * o.haloScale),
-      map: o.glow,
-      vertexColors: true,
+    // WebGPU draws every Points primitive 1 px wide, so halos are sprites.
+    this.haloMat = new SpriteNodeMaterial({
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
     })
+    const px = Math.max(0.5, (rs / Math.max(1, n)) * o.haloScale)
+    this.haloMat.positionNode = instancedBufferAttribute(
+      hg.getAttribute("position") as THREE.BufferAttribute,
+    ) as any
+    // Points sizes are relative to the view height, sprites are world-sized.
+    // A uniform, not a constant: a number baked into the shader would compile a
+    // new one for every airport.
+    this.haloMat.scaleNode = uniform(px * 0.675) as any
+    this.haloMat.colorNode = (texture(o.glow) as any).mul(
+      vec4(instancedDynamicBufferAttribute(this.haloColors) as any, 1),
+    )
     fadeWithFog(this.haloMat)
-    this.halo = new THREE.Points(hg, this.haloMat)
+    this.halo = new Sprite(this.haloMat)
+    this.halo.count = n
     this.halo.frustumCulled = false
     this.halo.visible = false
     this.group.add(this.halo)

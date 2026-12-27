@@ -1,3 +1,4 @@
+import type { WebGPURenderer } from "three/webgpu"
 import { photoState, setPhotoFov, requestPhoto } from "./game/photoMode"
 import { useMapSelection } from "./app/useMapSelection"
 import { useGarage } from "./app/useGarage"
@@ -150,6 +151,7 @@ export default function App() {
   }
   const startedRef = useRef(false)
   const pausedRef = useRef(false)
+  const coveredRef = useRef(false)
   useEffect(() => {
     setPausedFlag(paused)
     return () => setPausedFlag(false)
@@ -162,7 +164,7 @@ export default function App() {
     document.body.style.cursor = ""
     if (document.pointerLockElement) document.exitPointerLock?.()
   }, [error])
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
+  const rendererRef = useRef<WebGPURenderer | null>(null)
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const showSettingsRef = useRef(false)
@@ -780,6 +782,7 @@ export default function App() {
     setSpeedLines,
     settingsRef,
     showIntroRef,
+    coveredRef,
     showLobbyRef,
     showSettingsRef,
     startGame,
@@ -806,6 +809,15 @@ export default function App() {
   const dashOn = !loading && !error && started && !race.finished
   const hudOn = !loading && !error && started && !paused && !race.finished
   const badgeOn = netConnected && started && !race.finished
+  // Both screens have an opaque backdrop. Wait for their fade-in to finish.
+  useEffect(() => {
+    if (!introOn && !menuOn) return
+    const t = setTimeout(() => (coveredRef.current = true), 700)
+    return () => {
+      clearTimeout(t)
+      coveredRef.current = false
+    }
+  }, [introOn, menuOn])
   const menuVisible = usePresence(menuOn, 300)
   const pauseVisible = usePresence(pauseOn, 240)
   const introVisible = usePresence(introOn, 480)

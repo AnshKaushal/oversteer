@@ -2,6 +2,99 @@
 
 Branch: `main`. Source of the original plan: `Oversteer Performance & Quality Report.md` (untracked, repo root).
 
+## Update 2026-12-27 (later): memory, warm-up and hitches
+
+- All road segments share one material and one asphalt texture. The WebGPU
+  backend uploads every `texture.clone()` separately, so a clone per segment
+  cost 1.1 GB. GPU memory in a storm went from 1.7 GB to 0.56 GB.
+- `ShaderVariants` makes warm-ups draw one object per distinct shader. three
+  keeps weak maps per drawn object, and WebKit's memory clean-ups pause longer
+  the more there are (12,078 objects before, about 2,300 now).
+- Never skip a full-screen quad or the first lit object in a warm-up: drawing
+  those is what makes three draw the scene and the shadow maps.
+- Objects being compiled stay hidden until ready (`GpuPost.pending`). Drawing
+  one halfway probably caused a rare "Shader is incompatible with layout"
+  error. It was seen in one run and not since, so this is not proven.
+- The search for a flight path runs in 2 ms slices (`findCrossing`). It used to
+  block single frames for up to 300 ms.
+- Aircraft are drawn once while loading. WebGL has no other warm-up.
+- `AutoQuality` leaves out the slowest 10% of each second, acts only on 2-3
+  slow seconds in a row, and undoes a clear cut that did not help. Counting
+  late frames made stray pauses cost resolution and kept it from recovering.
+- Do not set `DynamicDrawUsage` on instance matrices or geometry: three's
+  WebGPU renderer then uploads the whole buffer every frame, changed or not.
+  Use `needsUpdate`. Sprite particles are the exception: three copies their
+  attribute into a private buffer that never sees `needsUpdate`.
+- Motion blur is our own (`motionBlur.ts`). three's stock one uses clip-space
+  motion as texture coordinates, so it smears lines sideways. Wheels turn half
+  a circle per frame at speed: `markSpins` limits what the blur sees.
+- Anything that follows the player in steps must not look like movement to the
+  motion vectors: use `markStandsStill`, and give instances a fixed slot
+  (street lights) instead of shifting them all along.
+- Road texture repeats must be whole per segment, or dashes break at joints.
+- The puddle mirror skips objects smaller than about 15 px.
+- Not tested: Windows, sessions over a minute, multiplayer, the packaged app.
+
+## Update 2026-12-27: high resolution, automatic quality, AI traffic
+
+GPU cost at 2560x1440 on an M3, measured by timing batches of frames (a 60 FPS
+frame has 16.7 ms):
+
+| | ms |
+|---|---|
+| Scene, no AA | 6.3 |
+| + SMAA / FXAA / MSAA | +1.0 / +0.3 / +0.1 |
+| + bloom | +0.5 |
+| + motion blur | +4.2 |
+| + ambient occlusion (no upscaler) | +4.4 (was +9.7) |
+| + ambient occlusion with TAAU | +1 |
+| TAAU at 100 / 67 / 50 % | 11.8 / 7.4 / 5.6 total |
+| FSR3-style at 100 / 67 / 50 % | 21 / 14 / 11 total |
+
+- Presets and defaults use TAAU: it looks like the FSR3-style upscaler at half
+  the cost. That one is still in the menu, marked heavy.
+- New players start at native resolution with automatic quality on. Saved
+  settings are left alone.
+- `AutoQuality` judges only by delivered frames. Do not go back to GPU
+  timestamps: on Apple GPUs they read 50 ms at a steady 60 FPS.
+- `GpuPost.warmRender`: a second draw in the same tick is skipped by three
+  unless the frame number moves on. Use it for every warm-up draw.
+- AI traffic: far cars were skipped by a counter that moved two at a time, so
+  half never got orders. Covered by `tests/ai-traffic.test.ts`. Traffic loads
+  behind the loading screen.
+- A fixed weather choice applies from the first frame.
+- Run the tests with `bun run test` (`--isolate`); without it they interfere.
+- Not tested: Windows, long sessions, multiplayer.
+
+## Update 2026-12-26: loading, menus and tests
+
+- First launch takes about 22 s to load (was 34 s), 40 s with High traffic (was
+  63 s); later ones 5-12 s. WebKit compiles one shader at a time and charges
+  each distinct fragment shader a fixed fee per kind of texture it reads (2D
+  0.2 s, cube 0.2 s, shadow 0.1 s); length hardly matters. So share sources and
+  avoid new texture kinds. `SkyEnvironment` (sky light) and `leanMaterials`
+  (reflection table) use formulas instead of textures for this reason.
+- `leanMaterials` draws all sides from one shader. three reverses the winding
+  for `BackSide`, so the GPU reports those as front faces; the `facing` uniform
+  corrects the normals. The garage car turns dark if this breaks.
+- Puddle reflections use cheap stand-in materials (`mirrorLook.ts`).
+- Airports are fully warmed up while loading, shadows included.
+- The world is not drawn behind the garage and main menu (`coveredRef`).
+- The 787's engine fans are found again and spin.
+- `golden-baseline.json` was re-recorded: it predated the 6 Dec car tuning.
+- Known: the first garage visit on a new computer can freeze for up to 3 s.
+- Known: `run-per-car` reports new failures in smoke, feel, suspension,
+  wheel-dynamics, engine-realism and component. Physics was not touched.
+- Not tested: long sessions, multiplayer, other computers.
+
+## Update 2026-12-26: WebGPU only
+
+Replaces the notes below on `finalPass`, `depthAO`, `temporalUpscale` and `shadowCache`; those files are gone.
+- Everything renders through `WebGPURenderer`; WebGL2 is only three's automatic fallback. Post chain: `systems/gpuPost.ts`.
+- Upscalers: `@pmndrs/upscaler` (compute shaders, WebGPU only) and three's `TAAUNode`, which the fallback also uses.
+- Shaders are compiled behind the loading screen, including rain mirrors, aircraft and airports. Anything new that appears mid-drive should go through `GpuPost.compileAsync` first.
+- `spritePoints` needs `InstancedBufferAttribute`s. With plain ones, smoke, spray and splashes were invisible.
+
 ## Done
 
 **Phase 1:** quick fixes from the report.

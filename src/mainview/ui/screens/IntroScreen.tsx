@@ -142,7 +142,7 @@ export function IntroScreen({
         },
       ]}
     >
-      <div className="relative w-full h-full" data-screen-bg>
+      <div className="relative w-full h-full bg-[#120f17]" data-screen-bg>
         <CRTWarp
           color="#c755f7"
           backgroundColor="#120f17"

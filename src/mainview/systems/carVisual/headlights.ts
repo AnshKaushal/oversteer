@@ -2,7 +2,8 @@ import * as THREE from "three"
 import { applyBrakeHeat, lampPartsWithin } from "../carLights"
 import { AVENTADOR_HEADLIGHT, BRAKE_LAMP_THRESHOLD } from "../carVisual/shared"
 import type { CarVisual } from "../CarVisual"
-import { HEADLIGHT_CONE } from "../headlightCutoff"
+import { Headlight, HEADLIGHT_CONE } from "../Headlight"
+import { isBlank } from "../leanMaterials"
 import { setLampChannels } from "./lampChannels"
 
 const NPC_GLOW = 0.45
@@ -16,7 +17,7 @@ function makeBeams(
   const spots: THREE.SpotLight[] = []
   const objs: THREE.Object3D[] = []
   for (const side of [-1, 1]) {
-    const spot = new THREE.SpotLight(
+    const spot = new Headlight(
       0xfff0cc,
       on ? 260 : 0,
       130,
@@ -141,7 +142,7 @@ export function setupHeadlights(
           !std.userData.lampChannels &&
           meshName.includes("carbody") &&
           matName === "body" &&
-          !!std.emissiveMap
+          (!!std.emissiveMap && !isBlank(std.emissiveMap))
 
         const isAventadorHeadlight =
           AVENTADOR_HEADLIGHT.test(o.name) || lampParts.has(o)

@@ -1,4 +1,6 @@
 import * as THREE from "three"
+import { spritePoints } from "./spritePoints"
+import { cameraPosition, smoothstep, vec3, uniform, step } from "three/tsl"
 
 const CAP = 800
 const SPRAY_CAP = 420
@@ -95,17 +97,19 @@ export class TireSmoke {
   private phase = new Float32Array(CAP)
   private floorY = new Float32Array(CAP)
   private alpha = new Float32Array(CAP)
-  private posAttr = new THREE.BufferAttribute(this.pos, 3)
-  private sizeAttr = new THREE.BufferAttribute(this.size, 1)
-  private alphaAttr = new THREE.BufferAttribute(this.alpha, 1)
-  private rotAttr = new THREE.BufferAttribute(this.rot, 1)
-  private varAttr = new THREE.BufferAttribute(this.variant, 1)
+  private posAttr = new THREE.InstancedBufferAttribute(this.pos, 3)
+  private sizeAttr = new THREE.InstancedBufferAttribute(this.size, 1)
+  private alphaAttr = new THREE.InstancedBufferAttribute(this.alpha, 1)
+  private rotAttr = new THREE.InstancedBufferAttribute(this.rot, 1)
+  private varAttr = new THREE.InstancedBufferAttribute(this.variant, 1)
   private cursor = 0
+  private wasAlive = true
   private geo = new THREE.BufferGeometry()
   private uniforms = {
     uMap: { value: null as THREE.Texture | null },
     uLight: { value: 1 },
   }
+  private lightU!: { value: number }
   private time = 0
   private burn = 0
   private stillSpawn = false
@@ -128,45 +132,14 @@ export class TireSmoke {
     this.geo.setAttribute("aVar", this.varAttr)
     this.uniforms.uMap.value = getSmokeTexture()
 
-    const mat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: this.uniforms,
-      vertexShader: `
-        attribute float aSize;
-        attribute float aAlpha;
-        attribute float aRot;
-        attribute float aVar;
-        varying float vAlpha;
-        varying float vRot;
-        varying float vVar;
-        void main() {
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          float dist = -mv.z;
-          vAlpha = aAlpha * smoothstep(0.6, 3.0, dist);
-          vRot = aRot;
-          vVar = aVar;
-          gl_PointSize = aSize * (240.0 / max(1.0, dist));
-          gl_Position = projectionMatrix * mv;
-        }`,
-      fragmentShader: `
-        uniform sampler2D uMap;
-        uniform float uLight;
-        varying float vAlpha;
-        varying float vRot;
-        varying float vVar;
-        void main() {
-          vec2 p = gl_PointCoord - 0.5;
-          float c = cos(vRot), s = sin(vRot);
-          vec2 q = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;
-          if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) discard;
-          vec2 cell = vec2(mod(vVar, 2.0), floor(vVar / 2.0));
-          float a = texture2D(uMap, (cell + q) * 0.5).a * vAlpha;
-          vec3 col = vec3(0.86, 0.85, 0.83) * uLight;
-          gl_FragColor = vec4(col, a);
-        }`,
-    })
-    this.smokePoints = new THREE.Points(this.geo, mat)
+    const light = uniform(1)
+    this.lightU = light
+    this.smokePoints = spritePoints(this.geo, CAP, this.uniforms.uMap.value!, (i) => ({
+      color: vec3(0.86, 0.85, 0.83).mul(light),
+      opacity: i.texA
+        .mul(i.alpha)
+        .mul(smoothstep(0.6, 3.0, cameraPosition.distance(i.pos))),
+    }))
     this.smokePoints.frustumCulled = false
     this.smokePoints.renderOrder = 5
     this.points.add(this.smokePoints, this.spray.points, this.turf.points)
@@ -174,6 +147,7 @@ export class TireSmoke {
 
   setLight(v: number) {
     this.uniforms.uLight.value = v
+    this.lightU.value = v
   }
 
   private emit(
@@ -248,11 +222,13 @@ export class TireSmoke {
       ? Math.min(1, this.burn + dt / 6)
       : Math.max(0, this.burn - dt / 2.5)
     this.stillSpawn = false
+    let alive = false
     for (let i = 0; i < CAP; i++) {
       if (this.life[i] <= 0) {
         if (this.alpha[i] !== 0) this.alpha[i] = 0
         continue
       }
+      alive = true
       this.life[i] -= dt
       const i3 = i * 3
       if (this.life[i] <= 0) {
@@ -288,6 +264,11 @@ export class TireSmoke {
       const e = 1 - (1 - t) * (1 - t)
       this.size[i] = this.size0[i] * (1 + this.grow[i] * e)
     }
+    // Nothing to draw or upload while idle; one last upload clears the dead.
+    const show = alive || this.wasAlive
+    this.wasAlive = alive
+    this.smokePoints.visible = show
+    if (!show) return
     this.posAttr.needsUpdate = true
     this.sizeAttr.needsUpdate = true
     this.alphaAttr.needsUpdate = true
@@ -485,12 +466,13 @@ class Spray {
   private rot = new Float32Array(SPRAY_CAP)
   private rotSpd = new Float32Array(SPRAY_CAP)
   private variant = new Float32Array(SPRAY_CAP)
-  private posAttr = new THREE.BufferAttribute(this.pos, 3)
-  private sizeAttr = new THREE.BufferAttribute(this.size, 1)
-  private alphaAttr = new THREE.BufferAttribute(this.alpha, 1)
-  private rotAttr = new THREE.BufferAttribute(this.rot, 1)
-  private varAttr = new THREE.BufferAttribute(this.variant, 1)
+  private posAttr = new THREE.InstancedBufferAttribute(this.pos, 3)
+  private sizeAttr = new THREE.InstancedBufferAttribute(this.size, 1)
+  private alphaAttr = new THREE.InstancedBufferAttribute(this.alpha, 1)
+  private rotAttr = new THREE.InstancedBufferAttribute(this.rot, 1)
+  private varAttr = new THREE.InstancedBufferAttribute(this.variant, 1)
   private cursor = 0
+  private wasAlive = true
 
   constructor() {
     for (let i = 0; i < SPRAY_CAP; i++) this.pos[i * 3 + 1] = -100
@@ -508,42 +490,10 @@ class Spray {
     geo.setAttribute("aAlpha", this.alphaAttr)
     geo.setAttribute("aRot", this.rotAttr)
     geo.setAttribute("aVar", this.varAttr)
-    const mat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { uMap: { value: getSprayTexture() } },
-      vertexShader: `
-        attribute float aSize;
-        attribute float aAlpha;
-        attribute float aRot;
-        attribute float aVar;
-        varying float vAlpha;
-        varying float vRot;
-        varying float vVar;
-        void main() {
-          vAlpha = aAlpha;
-          vRot = aRot;
-          vVar = aVar;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = aSize * (240.0 / max(1.0, -mv.z));
-          gl_Position = projectionMatrix * mv;
-        }`,
-      fragmentShader: `
-        uniform sampler2D uMap;
-        varying float vAlpha;
-        varying float vRot;
-        varying float vVar;
-        void main() {
-          vec2 p = gl_PointCoord - 0.5;
-          float c = cos(vRot), s = sin(vRot);
-          vec2 q = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;
-          if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) discard;
-          vec2 cell = vec2(mod(vVar, 2.0), floor(vVar / 2.0));
-          float a = texture2D(uMap, (cell + q) * 0.5).a * vAlpha;
-          gl_FragColor = vec4(vec3(0.82, 0.9, 0.98), a);
-        }`,
-    })
-    this.points = new THREE.Points(geo, mat)
+    this.points = spritePoints(geo, SPRAY_CAP, getSprayTexture(), (i) => ({
+      color: vec3(0.82, 0.9, 0.98),
+      opacity: i.texA.mul(i.alpha),
+    }))
     this.points.frustumCulled = false
     this.points.renderOrder = 6
   }
@@ -573,11 +523,13 @@ class Spray {
   }
 
   update(dt: number) {
+    let alive = false
     for (let i = 0; i < SPRAY_CAP; i++) {
       if (this.life[i] <= 0) {
         if (this.alpha[i] !== 0) this.alpha[i] = 0
         continue
       }
+      alive = true
       this.life[i] -= dt
       const i3 = i * 3
       if (this.life[i] <= 0) {
@@ -595,6 +547,11 @@ class Spray {
       this.rot[i] += this.rotSpd[i] * dt
       this.alpha[i] = 0.8 * Math.min(1, (this.life[i] / this.span[i]) * 1.6)
     }
+    // Nothing to draw or upload while idle; one last upload clears the dead.
+    const show = alive || this.wasAlive
+    this.wasAlive = alive
+    this.points.visible = show
+    if (!show) return
     this.posAttr.needsUpdate = true
     this.sizeAttr.needsUpdate = true
     this.alphaAttr.needsUpdate = true
@@ -614,13 +571,14 @@ class Turf {
   private rot = new Float32Array(TURF_CAP)
   private rotSpd = new Float32Array(TURF_CAP)
   private variant = new Float32Array(TURF_CAP)
-  private posAttr = new THREE.BufferAttribute(this.pos, 3)
-  private colAttr = new THREE.BufferAttribute(this.col, 3)
-  private sizeAttr = new THREE.BufferAttribute(this.size, 1)
-  private alphaAttr = new THREE.BufferAttribute(this.alpha, 1)
-  private rotAttr = new THREE.BufferAttribute(this.rot, 1)
-  private varAttr = new THREE.BufferAttribute(this.variant, 1)
+  private posAttr = new THREE.InstancedBufferAttribute(this.pos, 3)
+  private colAttr = new THREE.InstancedBufferAttribute(this.col, 3)
+  private sizeAttr = new THREE.InstancedBufferAttribute(this.size, 1)
+  private alphaAttr = new THREE.InstancedBufferAttribute(this.alpha, 1)
+  private rotAttr = new THREE.InstancedBufferAttribute(this.rot, 1)
+  private varAttr = new THREE.InstancedBufferAttribute(this.variant, 1)
   private cursor = 0
+  private wasAlive = true
 
   constructor() {
     for (let i = 0; i < TURF_CAP; i++) this.pos[i * 3 + 1] = -100
@@ -640,47 +598,10 @@ class Turf {
     geo.setAttribute("aAlpha", this.alphaAttr)
     geo.setAttribute("aRot", this.rotAttr)
     geo.setAttribute("aVar", this.varAttr)
-    const mat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { uMap: { value: getTurfTexture() } },
-      vertexShader: `
-        attribute vec3 aColor;
-        attribute float aSize;
-        attribute float aAlpha;
-        attribute float aRot;
-        attribute float aVar;
-        varying vec3 vColor;
-        varying float vAlpha;
-        varying float vRot;
-        varying float vVar;
-        void main() {
-          vColor = aColor;
-          vAlpha = aAlpha;
-          vRot = aRot;
-          vVar = aVar;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = aSize * (240.0 / max(1.0, -mv.z));
-          gl_Position = projectionMatrix * mv;
-        }`,
-      fragmentShader: `
-        uniform sampler2D uMap;
-        varying vec3 vColor;
-        varying float vAlpha;
-        varying float vRot;
-        varying float vVar;
-        void main() {
-          vec2 p = gl_PointCoord - 0.5;
-          float c = cos(vRot), s = sin(vRot);
-          vec2 q = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;
-          if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) discard;
-          vec2 cell = vec2(mod(vVar, 2.0), floor(vVar / 2.0));
-          float a = texture2D(uMap, (cell + q) * 0.5).a;
-          if (a < 0.4) discard;
-          gl_FragColor = vec4(vColor * (0.8 + 0.4 * q.y), vAlpha);
-        }`,
-    })
-    this.points = new THREE.Points(geo, mat)
+    this.points = spritePoints(geo, TURF_CAP, getTurfTexture(), (i) => ({
+      color: i.attr("aColor").mul(i.q.y.mul(0.4).add(0.8)),
+      opacity: i.alpha.mul(step(0.4, i.texA)),
+    }))
     this.points.frustumCulled = false
     this.points.renderOrder = 6
   }
@@ -725,11 +646,13 @@ class Turf {
   }
 
   update(dt: number) {
+    let alive = false
     for (let i = 0; i < TURF_CAP; i++) {
       if (this.life[i] <= 0) {
         if (this.alpha[i] !== 0) this.alpha[i] = 0
         continue
       }
+      alive = true
       this.life[i] -= dt
       const i3 = i * 3
       if (this.life[i] <= 0) {
@@ -751,6 +674,11 @@ class Turf {
       this.rot[i] += this.rotSpd[i] * dt
       this.alpha[i] = Math.min(1, this.life[i] * 3)
     }
+    // Nothing to draw or upload while idle; one last upload clears the dead.
+    const show = alive || this.wasAlive
+    this.wasAlive = alive
+    this.points.visible = show
+    if (!show) return
     this.posAttr.needsUpdate = true
     this.sizeAttr.needsUpdate = true
     this.alphaAttr.needsUpdate = true

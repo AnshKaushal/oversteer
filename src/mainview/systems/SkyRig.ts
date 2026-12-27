@@ -1,4 +1,4 @@
-import { coarseTexel, syncShadowOffset } from "./shadowCache"
+import { coarseTexel, syncShadowOffset } from "./shadowSnap"
 import * as THREE from "three"
 import { shadowTuning } from "./shadowTuning"
 import {

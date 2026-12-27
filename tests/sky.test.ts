@@ -1,3 +1,4 @@
+import "./lib/fakeDom"
 import * as THREE from "three"
 import {
   TIME_OF_DAY_MODES,
@@ -141,7 +142,10 @@ rain.dispose()
   const make = () => {
     const group = new THREE.Group()
     const pud = new Puddles(group, surf)
-    return { pud, mesh: group.children[0] as THREE.InstancedMesh }
+    const mesh = group.children.find(
+      (o) => (o as THREE.InstancedMesh).isInstancedMesh,
+    ) as THREE.InstancedMesh
+    return { pud, mesh }
   }
   const car = new THREE.Vector3(0, 0, -100)
 
@@ -184,7 +188,8 @@ rain.dispose()
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, m)
       m.decompose(p, q, s)
-      if (p.y > 0) {
+      // Road puddles sit at 0.018, grass ones at 0.012.
+      if (p.y > 0.015) {
         road++
         if (Math.abs(p.x) + 1.25 * s.x > 8.01) bad++
       } else {
@@ -357,7 +362,9 @@ rain.dispose()
   const pud = new Puddles(group, (x, _z, r) =>
     Math.abs(x) + r <= 8 ? ("road" as const) : null,
   )
-  const mesh = group.children[0] as THREE.InstancedMesh
+  const mesh = group.children.find(
+    (o) => (o as THREE.InstancedMesh).isInstancedMesh,
+  ) as THREE.InstancedMesh
   pud.setRain(1)
   const car = new THREE.Vector3(0, 0, -100)
   pud.update(car, 0.016)

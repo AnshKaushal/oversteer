@@ -1,3 +1,4 @@
+import type { WebGPURenderer } from "three/webgpu"
 import * as THREE from "three"
 import { normalizeMode, type TimeOfDayMode } from "../constants/timeOfDay"
 
@@ -128,7 +129,8 @@ export interface AppSettings {
   resolution: ResolutionId
   renderScale: number
   upscaler?: boolean
-  upscaleMode?: "spatial" | "temporal"
+  upscaleMode?: "spatial" | "temporal" | "taau"
+  sharpness?: number
   fpsCap?: number
   shadows: boolean
   shadowQuality: number
@@ -160,8 +162,10 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  resolution: "1080p",
+  resolution: "native",
   renderScale: 100,
+  upscaler: true,
+  upscaleMode: "taau",
   shadows: true,
   shadowQuality: 100,
   timeOfDay: "day",
@@ -177,7 +181,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   streetLightsOn: true,
   vegetation: 100,
   drawDistance: 100,
-  autoQuality: false,
+  autoQuality: true,
   antiAliasing: "smaa",
   rumble: true,
   cameraSpeed: 1,
@@ -264,7 +268,7 @@ export function calculateResolution(
 }
 
 export function applyRendererResolution(
-  renderer: THREE.WebGLRenderer,
+  renderer: WebGPURenderer,
   camera: THREE.PerspectiveCamera,
   container: HTMLDivElement | null,
   settings: AppSettings,
@@ -306,6 +310,5 @@ export function applyRendererResolution(
 
   if (renderer.shadowMap.enabled !== settings.shadows) {
     renderer.shadowMap.enabled = settings.shadows
-    renderer.shadowMap.needsUpdate = true
   }
 }

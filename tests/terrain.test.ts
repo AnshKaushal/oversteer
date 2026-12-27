@@ -1,3 +1,4 @@
+import "./lib/fakeDom"
 import * as THREE from "three"
 import {
   WorldManager,
@@ -18,27 +19,6 @@ for (let s = -300000; s < 300000; s += 997)
   if (roadArcLength(s + 50) <= roadArcLength(s)) mono = false
 check("road arc length keeps growing far past the old limits, both ways", mono)
 
-const noop = () => {}
-const ctx: any = new Proxy(
-  {},
-  {
-    get: (_t, k) =>
-      k === "createImageData"
-        ? () => ({ data: new Uint8ClampedArray(4) })
-        : k === "measureText"
-          ? () => ({ width: 0 })
-          : noop,
-    set: () => true,
-  },
-)
-;(globalThis as any).document = {
-  createElement: () => ({
-    width: 0,
-    height: 0,
-    getContext: () => ctx,
-    style: {},
-  }),
-}
 const snapshot = (wm: any) => ({
   hills: wm.hills
     .map(
@@ -49,7 +29,10 @@ const snapshot = (wm: any) => ({
 })
 const drive = async (from: number, to: number) => {
   const wm: any = new WorldManager()
-  await wm.init(new THREE.Scene(), "./")
+  await wm.init(
+    new THREE.Scene(),
+    `file://${process.cwd()}/src/mainview/public/`,
+  )
   const step = from < to ? 100 : -100
   for (let s = from; step > 0 ? s <= to : s >= to; s += step)
     wm.update(0, new THREE.Vector3(roadCenterX(s), 0, -s))

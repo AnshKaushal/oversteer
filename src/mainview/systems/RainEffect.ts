@@ -1,4 +1,7 @@
+import { NO_MIRROR_LAYER } from "./gpuPost"
 import * as THREE from "three"
+import { spritePoints } from "./spritePoints"
+import { vec3 } from "three/tsl"
 import { getSprayTexture } from "./TireSmoke"
 
 const MAX_DROPS = 3200
@@ -8,7 +11,6 @@ const FALL_SPEED = 26
 const STREAK = 0.9
 const STREAK_PER_SPEED = 0.03
 const STREAK_MAX = 4.5
-const REFLECTED_SHARE = 0.08
 const SPLAT_CAP = 600
 const SPLAT_LIFE = 0.5
 
@@ -42,11 +44,11 @@ export class RainEffect {
   private readonly splatRot = new Float32Array(SPLAT_CAP)
   private readonly splatVar = new Float32Array(SPLAT_CAP)
   private readonly splatAlpha = new Float32Array(SPLAT_CAP)
-  private readonly splatPosAttr = new THREE.BufferAttribute(this.splatPos, 3)
-  private readonly splatSizeAttr = new THREE.BufferAttribute(this.splatSize, 1)
-  private readonly splatRotAttr = new THREE.BufferAttribute(this.splatRot, 1)
-  private readonly splatVarAttr = new THREE.BufferAttribute(this.splatVar, 1)
-  private readonly splatAlphaAttr = new THREE.BufferAttribute(
+  private readonly splatPosAttr = new THREE.InstancedBufferAttribute(this.splatPos, 3)
+  private readonly splatSizeAttr = new THREE.InstancedBufferAttribute(this.splatSize, 1)
+  private readonly splatRotAttr = new THREE.InstancedBufferAttribute(this.splatRot, 1)
+  private readonly splatVarAttr = new THREE.InstancedBufferAttribute(this.splatVar, 1)
+  private readonly splatAlphaAttr = new THREE.InstancedBufferAttribute(
     this.splatAlpha,
     1,
   )
@@ -56,10 +58,12 @@ export class RainEffect {
   constructor(scene: THREE.Scene) {
     this.geo.setAttribute(
       "position",
-      new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage),
+      new THREE.BufferAttribute(this.pos, 3),
     )
+    this.mat.userData.reactive = 1
     this.lines = new THREE.LineSegments(this.geo, this.mat)
     this.lines.frustumCulled = false
+    this.lines.layers.set(NO_MIRROR_LAYER)
     this.lines.renderOrder = 10
     this.lines.visible = false
     scene.add(this.lines)
@@ -79,42 +83,10 @@ export class RainEffect {
     splatGeo.setAttribute("aRot", this.splatRotAttr)
     splatGeo.setAttribute("aVar", this.splatVarAttr)
     splatGeo.setAttribute("aAlpha", this.splatAlphaAttr)
-    const splatMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { uMap: { value: getSprayTexture() } },
-      vertexShader: `
-        attribute float aSize;
-        attribute float aAlpha;
-        attribute float aRot;
-        attribute float aVar;
-        varying float vAlpha;
-        varying float vRot;
-        varying float vVar;
-        void main() {
-          vAlpha = aAlpha;
-          vRot = aRot;
-          vVar = aVar;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = aSize * (240.0 / max(1.0, -mv.z));
-          gl_Position = projectionMatrix * mv;
-        }`,
-      fragmentShader: `
-        uniform sampler2D uMap;
-        varying float vAlpha;
-        varying float vRot;
-        varying float vVar;
-        void main() {
-          vec2 p = gl_PointCoord - 0.5;
-          float c = cos(vRot), s = sin(vRot);
-          vec2 q = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;
-          if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) discard;
-          vec2 cell = vec2(mod(vVar, 2.0), floor(vVar / 2.0));
-          float a = texture2D(uMap, (cell + q) * 0.5).a * vAlpha;
-          gl_FragColor = vec4(vec3(0.82, 0.9, 0.98), a);
-        }`,
-    })
-    this.splats = new THREE.Points(splatGeo, splatMat)
+    this.splats = spritePoints(splatGeo, this.splatPosAttr.count, getSprayTexture(), (i) => ({
+      color: vec3(0.82, 0.9, 0.98),
+      opacity: i.texA.mul(i.alpha),
+    }))
     this.splats.frustumCulled = false
     this.splats.renderOrder = 9
     this.splats.visible = false
@@ -123,14 +95,6 @@ export class RainEffect {
 
   setShelter(fn: ((x: number, y: number, z: number) => boolean) | null) {
     this.shelter = fn
-  }
-
-  setReflectionPass(on: boolean) {
-    const share = on ? REFLECTED_SHARE : 1
-    this.geo.setDrawRange(
-      0,
-      Math.round(MAX_DROPS * Math.min(1, this.intensity) * share) * 2,
-    )
   }
 
   setConditions(rain: number, lightning: boolean) {
@@ -299,7 +263,7 @@ export class RainEffect {
     this.geo.dispose()
     this.mat.dispose()
     this.splats.removeFromParent()
-    this.splats.geometry.dispose()
+    // Sprite geometry is shared by three; only the material is ours.
     ;(this.splats.material as THREE.Material).dispose()
   }
 }

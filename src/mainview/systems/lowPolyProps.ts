@@ -1,3 +1,4 @@
+import { dissolveByDistance } from "./shaderNodes"
 import * as THREE from "three"
 import { HILL_FADE_FROM, HILL_FADE_TO } from "./world/constants"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
@@ -148,20 +149,7 @@ export function propMaterial(): THREE.MeshStandardMaterial {
     roughness: 1,
     flatShading: true,
   })
-  mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "void main() {",
-      `void main() {
-  {
-    float d = length( vViewPosition );
-    float keep = 1.0 - smoothstep( ${HILL_FADE_FROM.toFixed(1)}, ${HILL_FADE_TO.toFixed(1)}, d );
-    vec2 p = floor( mod( gl_FragCoord.xy, 4.0 ) );
-    float bayer = mod( p.x * 4.0 + p.y * 7.0 + mod( p.y, 2.0 ) * p.x * 3.0, 16.0 ) / 16.0 + 0.03;
-    if ( keep < bayer ) discard;
-  }`,
-    )
-  }
-  mat.customProgramCacheKey = () => "propDissolve"
+  dissolveByDistance(mat, HILL_FADE_FROM, HILL_FADE_TO)
   return mat
 }
 

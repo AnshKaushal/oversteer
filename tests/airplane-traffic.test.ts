@@ -1,3 +1,4 @@
+import "./lib/fakeDom"
 import * as THREE from "three"
 import { AirplaneFlyby, AIRCRAFT } from "../src/mainview/systems/AirplaneFlyby"
 import { roadCenterX, roadYaw } from "../src/mainview/systems/WorldManager"
@@ -18,13 +19,6 @@ const ctx2d = {
   rotate: () => {},
   fillText: () => {},
   createRadialGradient: () => ({ addColorStop: () => {} }),
-}
-;(globalThis as any).document = {
-  createElement: () => ({
-    width: 0,
-    height: 0,
-    getContext: () => ctx2d,
-  }),
 }
 ;(globalThis as any).ProgressEvent = class {
   lengthComputable = false
@@ -224,21 +218,18 @@ check(propTurned > 0, "a propeller turned")
     const { AirportView } = await import("../src/mainview/systems/Airport")
     const lay = layoutAirport(makePath(900, 60 * DEG, 1, 1))
     const view = new AirportView(lay)
-    const halos: THREE.Points[] = []
+    // Each lamp group draws its halos as one instanced sprite.
+    const halos: THREE.Sprite[] = []
     view.group.traverse((o) => {
-      if (o.type === "Points") halos.push(o as THREE.Points)
+      if ((o as THREE.Sprite).isSprite) halos.push(o as THREE.Sprite)
     })
-    halos.sort(
-      (a, b) =>
-        b.geometry.getAttribute("position").count -
-        a.geometry.getAttribute("position").count,
-    )
+    halos.sort((a, b) => b.count - a.count)
     const lamps = halos[0]
     for (let i = 0; i < 120; i++) view.step(1 / 60)
     const day = lamps.visible
     view.lit = true
     view.step(1 / 60)
-    const count = lamps.geometry.getAttribute("position").count
+    const count = lamps.count
     check(
       !day && lamps.visible,
       "the airfield lamps are off by day and on at night",

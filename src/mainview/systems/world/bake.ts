@@ -68,7 +68,6 @@ export function bakeInstanced(
   }
 
   const im = new THREE.InstancedMesh(geo, mat, maxInstances)
-  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   im.count = 0
   return im
 }
@@ -188,7 +187,6 @@ export function bakeSplit(
       g.scale(s, s, s)
     }
     const im = new THREE.InstancedMesh(g, material, maxInstances)
-    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     im.count = 0
     out.push(im)
   }

@@ -24,7 +24,7 @@ import {
 } from "../../constants/timeOfDay"
 import type { CarDefinition } from "../../data/schema"
 import { numberToHex } from "../../systems/carTint"
-import type { AAMode } from "../../systems/antialias"
+import type { AAMode } from "../../systems/gpuPost"
 import { dyno } from "../../systems/dyno"
 import { EASE, Screen } from "../anim"
 import CRTWarp from "../CRTWrap"
@@ -268,7 +268,7 @@ export function GarageScene(p: GarageSceneProps) {
       exit={{ duration: 0.26, ease: EASE.in }}
     >
       <style>{css}</style>
-      <div ref={rootRef} className="absolute inset-0">
+      <div ref={rootRef} className="absolute inset-0 bg-[#120f17]">
       <div className="absolute inset-0">
         <CRTWarp
           color="#e8ecff"

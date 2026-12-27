@@ -1,3 +1,4 @@
+import { NO_MIRROR_LAYER } from "../gpuPost"
 import * as THREE from "three"
 import type { WorldManager } from "../WorldManager"
 import type { PropVariant } from "./types"
@@ -22,12 +23,12 @@ function proxyMaterial() {
 export function addShadowProxy(this: WorldManager, pv: PropVariant) {
   const cap = Math.min(NEAR_CAP, pv.im.instanceMatrix.count)
   const proxy = new THREE.InstancedMesh(pv.im.geometry, proxyMaterial(), cap)
-  proxy.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   proxy.count = 0
   proxy.frustumCulled = false
   proxy.castShadow = pv.im.castShadow
   proxy.receiveShadow = false
   proxy.renderOrder = -1
+  proxy.layers.set(NO_MIRROR_LAYER)
   proxy.name = `${pv.im.name}-shadow`
   this.applyShadowFade(proxy)
   pv.im.castShadow = false
@@ -62,6 +63,10 @@ export function syncShadowCasters(this: WorldManager) {
       n++
     }
     proxy.count = n
+    if (n === 0) continue
+    // Only the part in use: the buffer has room for far more.
+    proxy.instanceMatrix.clearUpdateRanges()
+    proxy.instanceMatrix.addUpdateRange(0, n * 16)
     proxy.instanceMatrix.needsUpdate = true
   }
   if (moved >= MOVE_M) {

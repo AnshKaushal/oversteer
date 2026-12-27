@@ -3,7 +3,7 @@ import {
   getResolutionPresets,
   calculateResolution,
 } from "../../systems/settings"
-import { AA_MODES } from "../../systems/antialias"
+import { AA_MODES } from "../../systems/gpuPost"
 import {
   QUALITY_PRESETS,
   EFFECT_OPTIONS,
@@ -120,7 +120,8 @@ export function GraphicsTab({ settings, onUpdateSettings }: TabProps) {
           options={[
             { id: "off", label: "Off" },
             { id: "spatial", label: "FSR1 (Spatial)" },
-            { id: "temporal", label: "FSR2-style Temporal (beta)" },
+            { id: "temporal", label: "FSR3-style (heavy)" },
+            { id: "taau", label: "TAAU (recommended)" },
           ]}
           value={
             settings.upscaler === false
@@ -131,7 +132,7 @@ export function GraphicsTab({ settings, onUpdateSettings }: TabProps) {
             set(
               id === "off"
                 ? { upscaler: false }
-                : { upscaler: true, upscaleMode: id as "spatial" | "temporal" },
+                : { upscaler: true, upscaleMode: id as "spatial" | "temporal" | "taau" },
             )
           }
         />
@@ -142,6 +143,15 @@ export function GraphicsTab({ settings, onUpdateSettings }: TabProps) {
           max={100}
           step={5}
           onChange={(v) => set({ renderScale: v })}
+        />
+        <Slider
+          label="Sharpness"
+          value={settings.sharpness ?? 50}
+          min={0}
+          max={100}
+          step={5}
+          disabled={settings.upscaler === false}
+          onChange={(v) => set({ sharpness: v })}
         />
       </Section>
 
@@ -186,8 +196,8 @@ export function GraphicsTab({ settings, onUpdateSettings }: TabProps) {
           onChange={(id) => set({ fpsCap: id })}
         />
         <Toggle
-          label="Auto-adjust scale"
-          hint="Lowers the resolution scale to hold ~55 FPS"
+          label="Auto-adjust quality"
+          hint="Lowers the render scale, then other settings, to hold 60 FPS"
           checked={!!settings.autoQuality}
           onChange={(v) => set({ autoQuality: v })}
         />

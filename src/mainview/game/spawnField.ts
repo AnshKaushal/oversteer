@@ -13,6 +13,7 @@ import {
 } from "../systems/AIDriver"
 import { colorHex, rivalColor } from "../systems/carTint"
 import { trafficCountFor } from "../systems/RaceTypes"
+import { findSpawn } from "./trafficUpkeep"
 import { CARS } from "../data/cars"
 
 const NO_TRAFFIC = new Set(["f1-car"])
@@ -160,6 +161,16 @@ export async function spawnField(env: SpawnEnv) {
     } catch (e) {
       console.warn("rival model failed", e)
     }
+    if (env.precompile) {
+      try {
+        await env.precompile(vis.group)
+        // Distant cars swap to a plainer paint with shaders of its own.
+        vis.setGloss(false)
+        await env.precompile(vis.group)
+      } catch (e) {
+        console.warn("rival precompile failed", e)
+      }
+    }
     vis.setBeamsEnabled(false)
     vis.setHeadlights(conditions.lowLight)
     if (conditions.stormHazards) vis.setIndicator("hazard")
@@ -189,29 +200,19 @@ export async function spawnField(env: SpawnEnv) {
     startedRef.current && !raceActiveInit && map.map.features.traffic
       ? trafficCountFor(trafficRef.current)
       : 0
-  const placed: { s: number; half: 1 | -1 }[] = [
-    { s: 0, half: 1 },
-    { s: 0, half: -1 },
-  ]
-  const spawnTraffic = async () => {
+  const spawnTraffic = async (onProgress?: (p: number) => void) => {
     const target = trafficTarget()
     for (let i = trafficCars.length; i < target; i++) {
-      if (env.deferTraffic) await new Promise((r) => setTimeout(r, 40))
+      if (env.deferTraffic) await new Promise((r) => setTimeout(r, 0))
       if (env.isDisposed?.()) return
       const def = TRAFFIC_CARS[(Math.random() * TRAFFIC_CARS.length) | 0]
       const tdir: 1 | -1 = Math.random() < 0.55 ? 1 : -1
-      const thalf: 1 | -1 = tdir === 1 ? 1 : -1
-      let ts0 = 0
-      for (let attempt = 0; attempt < 8; attempt++) {
-        const cand =
-          (Math.random() < 0.5 ? -1 : 1) * (250 + Math.random() * 600)
-        ts0 = cand
-        const clash = placed.some(
-          (q) => q.half === thalf && Math.abs(q.s - cand) < 18,
-        )
-        if (!clash) break
-      }
-      placed.push({ s: ts0, half: thalf })
+      const ts0 = findSpawn(
+        trafficCars,
+        tdir,
+        18,
+        () => (Math.random() < 0.5 ? -1 : 1) * (250 + Math.random() * 600),
+      )
       const tprof = makeTrafficProfile(Math.random, tdir)
       const tyaw = lin.dirYaw(ts0) + (tdir === 1 ? 0 : Math.PI)
       const tnx = Math.cos(lin.yaw(ts0))
@@ -236,6 +237,7 @@ export async function spawnField(env: SpawnEnv) {
         true,
       )
       const tc = new Vehicle(world, tb, R, def.physics, def.wheels, def.dash)
+      tc.parkingBrake = false // it joins the road already moving
       tc.tractionControlOn = true
       tc.stabilityControlOn = true
       tc.abs.enabled = true
@@ -261,6 +263,9 @@ export async function spawnField(env: SpawnEnv) {
       if (env.precompile) {
         try {
           await env.precompile(tvis.group)
+          // Distant cars swap to a plainer paint with shaders of its own.
+          tvis.setGloss(false)
+          await env.precompile(tvis.group)
         } catch (e) {
           console.warn("traffic precompile failed", e)
         }
@@ -285,6 +290,7 @@ export async function spawnField(env: SpawnEnv) {
       }
       trafficCars.push(spawned)
       env.onTraffic?.(spawned)
+      onProgress?.((i + 1) / target)
     }
   }
   if (!env.deferTraffic) await spawnTraffic()

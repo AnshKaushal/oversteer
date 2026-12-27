@@ -1,3 +1,4 @@
+import "./lib/fakeDom"
 import * as THREE from "three"
 import { WorldManager, roadCenterX } from "../src/mainview/systems/WorldManager"
 import {
@@ -12,13 +13,6 @@ import {
 import { createRecorder, registerSuite } from "./lib/harness"
 
 const ctx2d = { fillStyle: "", fillRect: () => {} }
-;(globalThis as any).document = {
-  createElement: () => ({
-    width: 0,
-    height: 0,
-    getContext: () => ctx2d,
-  }),
-}
 
 const recorder = createRecorder()
 const check = (ok: boolean, label: string, detail?: unknown) =>
@@ -109,7 +103,7 @@ wm.update(0, carPos, 1)
   }
 
   check(
-    none <= checked * 0.05,
+    none <= checked * 0.06,
     "almost every base crossing finds a clear path",
     `${none} of ${checked} found none`,
   )

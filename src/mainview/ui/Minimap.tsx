@@ -40,6 +40,12 @@ export function Minimap() {
     let view = VIEW_MIN_M
     let last = performance.now()
     let size = 0
+    // Reading the size in the frame loop would force a page layout every frame.
+    let cssSize = canvas.clientWidth
+    const resized = new ResizeObserver(() => {
+      cssSize = canvas.clientWidth
+    })
+    resized.observe(canvas)
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
@@ -58,7 +64,7 @@ export function Minimap() {
       last = now
 
       const dpr = window.devicePixelRatio || 1
-      const want = Math.max(2, Math.round(canvas.clientWidth * dpr))
+      const want = Math.max(2, Math.round(cssSize * dpr))
       if (want !== size) {
         size = want
         canvas.width = canvas.height = want
@@ -165,6 +171,7 @@ export function Minimap() {
     raf = requestAnimationFrame(frame)
     return () => {
       cancelAnimationFrame(raf)
+      resized.disconnect()
       bitmap = null
       bitmapSrc = null
     }

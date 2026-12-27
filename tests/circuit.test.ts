@@ -1,3 +1,4 @@
+import "./lib/fakeDom"
 import * as THREE from "three"
 import { createMap, listMaps } from "../src/mainview/maps"
 import { createCircuitConfig } from "../src/mainview/maps/circuit/config"
@@ -14,9 +15,6 @@ const ctx2d = {
   moveTo: () => {},
   lineTo: () => {},
   stroke: () => {},
-}
-;(globalThis as any).document = {
-  createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d }),
 }
 
 const recorder = createRecorder()
@@ -185,7 +183,7 @@ check(trees > 300, "vegetation: trees are planted", `${trees} at 100%`)
 world.setVegetation(0)
 let none = 0
 scene.traverse((o) => {
-  if ((o as THREE.InstancedMesh).isInstancedMesh)
+  if (o.name === "tree") // clouds are instanced too
     none += (o as THREE.InstancedMesh).count
 })
 check(none === 0, "vegetation: 0% removes every tree")

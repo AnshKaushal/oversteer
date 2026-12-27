@@ -1,3 +1,20 @@
+import {
+  cos,
+  exp,
+  materialReference,
+  mix,
+  normalView,
+  positionViewDirection,
+  positionWorld,
+  reflector,
+  sin,
+  smoothstep,
+  step,
+  uniform,
+  vec2,
+} from "three/tsl"
+import { NO_MIRROR_LAYER } from "./gpuPost"
+import { MirrorLook } from "./mirrorLook"
 import * as THREE from "three"
 
 const CELL = 12
@@ -12,8 +29,8 @@ const ROAD_Y = 0.018
 const GRASS_Y = 0.012
 const EDGE_Y = 0.028
 const MIRROR_Y = 0
-const REFLECT_FAR = 400
-const REFLECT_MIN_WET = 0.05
+// The mirror draws the scene a second time, so only do it for real puddles.
+const MIRROR_MIN_WET = 0.15
 
 export type PuddleSurface = "road" | "edge" | "grass" | null
 
@@ -71,6 +88,62 @@ interface Spot {
   rank: number
 }
 
+type N = any
+const hash21 = (p: N): N => sin(p.dot(vec2(127.1, 311.7))).mul(43758.5453).fract()
+
+const safeDir = (d: N, len: N): N => d.div(len.max(0.0001))
+
+function rainRipples(p: N, t: N, amount: N): N {
+  const ring = (scale: number, shift: number): N => {
+    const q = p.mul(scale).add(shift)
+    const id = q.floor()
+    const r = hash21(id)
+    const off = vec2(hash21(id.add(3.1)), hash21(id.add(7.7))).sub(0.5)
+    const phase = t.mul(r.mul(0.6).add(0.7)).add(r.mul(9)).fract()
+    const d = q.fract().sub(0.5).sub(off.mul(0.5))
+    const len = d.length()
+    const edge = len.sub(phase.mul(0.45))
+    const w = exp(edge.mul(22).pow2().negate())
+      .mul(phase.oneMinus())
+      .mul(step(r, amount))
+    return safeDir(d, len).mul(w).mul(sin(edge.mul(60)))
+  }
+  return ring(1.7, 0).add(ring(2.9, 17))
+}
+
+function carWake(p: N, t: N, car: N): N {
+  const d = p.sub(car.xy)
+  const len = d.length()
+  const reach = car.z.mul(0.25).add(3)
+  const env = smoothstep(0.3, reach, len)
+    .oneMinus()
+    .mul(car.z.mul(0.15).clamp(0, 1))
+  const wave = sin(len.mul(7).sub(t.mul(14))).add(
+    sin(len.mul(13).sub(t.mul(22))).mul(0.5),
+  )
+  return safeDir(d, len).mul(wave).mul(env)
+}
+
+function valueNoise(p: N): N {
+  const i = p.floor()
+  const f0 = p.fract()
+  const f = f0.mul(f0).mul(f0.mul(-2).add(3))
+  return mix(
+    mix(hash21(i), hash21(i.add(vec2(1, 0))), f.x),
+    mix(hash21(i.add(vec2(0, 1))), hash21(i.add(vec2(1, 1))), f.x),
+    f.y,
+  )
+}
+
+function wetPatch(p: N, wet: N): N {
+  const n = valueNoise(p.mul(vec2(0.22, 0.07)))
+    .mul(0.55)
+    .add(valueNoise(p.mul(vec2(0.7, 0.28)).add(9)).mul(0.3))
+    .add(valueNoise(p.mul(vec2(2.1, 1.1)).add(21)).mul(0.15))
+  const t = wet.mul(-0.55).add(1)
+  return smoothstep(t, t.add(0.16), n)
+}
+
 export class Puddles {
   private readonly mesh: THREE.InstancedMesh
   private readonly mat: THREE.MeshStandardMaterial
@@ -93,29 +166,19 @@ export class Puddles {
   private readonly scl = new THREE.Vector3()
   private readonly up = new THREE.Vector3(0, 1, 0)
   private readonly col = new THREE.Color()
-  private reflTarget: THREE.WebGLRenderTarget | null = null
-  private reflFrame = 0
-  private readonly reflCam = new THREE.PerspectiveCamera()
-  private readonly reflPlane = new THREE.Plane(
-    new THREE.Vector3(0, 1, 0),
-    -MIRROR_Y,
-  )
-  private readonly reflPlanes = [this.reflPlane]
-  private readonly reflUniforms = {
-    uRefl: { value: null as THREE.Texture | null },
-    uReflMat: { value: new THREE.Matrix4() },
-    uReflOn: { value: 0 },
-    uTime: { value: 0 },
-    uRainAmt: { value: 0 },
-    uCar: { value: new THREE.Vector3() },
-    uRoadWet: { value: 0 },
+  private readonly reflTarget = new THREE.Object3D()
+  private mirror: any = null
+  private readonly look = new MirrorLook()
+  private mirrorMat: THREE.MeshStandardMaterial | null = null
+  private readonly u = {
+    time: uniform(0) as any,
+    rain: uniform(0) as any,
+    roadWet: uniform(0) as any,
+    /** car x, car z, speed */
+    car: uniform(new THREE.Vector3()) as any,
   }
   private clock = 0
   private carSpeed = 0
-  private readonly camPos = new THREE.Vector3()
-  private readonly camDir = new THREE.Vector3()
-  private readonly camUp = new THREE.Vector3()
-  private readonly size = new THREE.Vector2()
 
   constructor(
     private readonly parent: THREE.Object3D,
@@ -137,98 +200,115 @@ export class Puddles {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     })
-    this.mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, this.reflUniforms)
-      sh.vertexShader = sh.vertexShader
-        .replace(
-          "#include <common>",
-          "#include <common>\nuniform mat4 uReflMat;\nvarying vec4 vReflUv;\nvarying vec2 vWorldXZ;",
-        )
-        .replace(
-          "#include <project_vertex>",
-          "#include <project_vertex>\nvec4 pwp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);\nvReflUv = uReflMat * pwp;\nvWorldXZ = pwp.xz;",
-        )
-      sh.fragmentShader = sh.fragmentShader
-        .replace(
-          "#include <common>",
-          "#include <common>\nuniform sampler2D uRefl;\nuniform float uReflOn;\nvarying vec4 vReflUv;\nvarying vec2 vWorldXZ;\nuniform float uTime;\nuniform float uRainAmt;\nuniform vec3 uCar;\nfloat h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nvec2 rainRipples(vec2 p, float t) {\n  vec2 acc = vec2(0.0);\n  for (int k = 0; k < 2; k++) {\n    float sc = k == 0 ? 1.7 : 2.9;\n    vec2 q = p * sc + float(k) * 17.0;\n    vec2 id = floor(q);\n    vec2 f = fract(q) - 0.5;\n    float r = h21(id);\n    vec2 off = vec2(h21(id + 3.1), h21(id + 7.7)) - 0.5;\n    float ph = fract(t * (0.7 + r * 0.6) + r * 9.0);\n    vec2 d = f - off * 0.5;\n    float len = length(d);\n    float ring = ph * 0.45;\n    float w = exp(-pow((len - ring) * 22.0, 2.0)) * (1.0 - ph) * step(r, uRainAmt);\n    acc += (len > 0.0001 ? d / len : vec2(0.0)) * w * sin((len - ring) * 60.0);\n  }\n  return acc;\n}\nvec2 carWake(vec2 p, float t) {\n  vec2 d = p - uCar.xy;\n  float len = length(d);\n  float reach = 3.0 + uCar.z * 0.25;\n  float env = smoothstep(reach, 0.3, len) * clamp(uCar.z * 0.15, 0.0, 1.0);\n  float wave = sin(len * 7.0 - t * 14.0) + 0.5 * sin(len * 13.0 - t * 22.0);\n  return (len > 0.0001 ? d / len : vec2(0.0)) * wave * env;\n}",
-        )
-        .replace(
-          "#include <emissivemap_fragment>",
-          `#include <emissivemap_fragment>
-          if (uReflOn > 0.5) {
-            vec4 ruv = vReflUv;
-            vec2 dist = rainRipples(vWorldXZ, uTime) * 0.9 + carWake(vWorldXZ, uTime) * 1.4;
-            dist += vec2(sin(vWorldXZ.x * 3.0 + uTime * 1.3), cos(vWorldXZ.y * 3.3 - uTime * 1.1)) * 0.04 * uRainAmt;
-            float disturb = clamp(length(dist) * 2.0, 0.0, 1.0);
-            ruv.xy += dist * 0.035 * ruv.w;
-            vec3 refl = texture2DProj(uRefl, ruv).rgb;
-            float ndv = clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0);
-            float fres = 0.55 + 0.45 * pow(1.0 - ndv, 3.0);
-            fres *= 1.0 - 0.45 * disturb;
-            refl = mix(refl, refl * 0.6 + totalEmissiveRadiance * 0.4, 0.3 * disturb);
-            totalEmissiveRadiance = mix(totalEmissiveRadiance * 0.3, refl, fres);
-          }`,
-        )
-    }
+    this.reflTarget.position.y = MIRROR_Y
+    this.reflTarget.rotation.x = -Math.PI / 2
+    parent.add(this.reflTarget)
     this.mesh = new THREE.InstancedMesh(geo, this.mat, MAX)
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(
       new Float32Array(MAX * 3),
       3,
     )
     this.mesh.count = 0
     this.mesh.frustumCulled = false
+    this.mesh.layers.set(NO_MIRROR_LAYER)
     this.mesh.renderOrder = 2
     this.mesh.receiveShadow = false
     this.mesh.visible = false
     parent.add(this.mesh)
   }
 
-  applyRoadReflection(mat: THREE.MeshStandardMaterial) {
-    mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uRefl = this.reflUniforms.uRefl
-      sh.uniforms.uReflMat = this.reflUniforms.uReflMat
-      sh.uniforms.uReflOn = this.reflUniforms.uReflOn
-      sh.uniforms.uRoadWet = this.reflUniforms.uRoadWet
-      sh.vertexShader = sh.vertexShader
-        .replace(
-          "#include <common>",
-          "#include <common>\nuniform mat4 uReflMat;\nvarying vec4 vReflUv;\nvarying vec2 vRoadXZ;",
-        )
-        .replace(
-          "#include <project_vertex>",
-          "#include <project_vertex>\nvec4 rwp = modelMatrix * vec4(transformed, 1.0);\nvReflUv = uReflMat * rwp;\nvRoadXZ = rwp.xz;",
-        )
-      sh.fragmentShader = sh.fragmentShader
-        .replace(
-          "#include <common>",
-          "#include <common>\nuniform sampler2D uRefl;\nuniform float uReflOn;\nuniform float uRoadWet;\nvarying vec4 vReflUv;\nvarying vec2 vRoadXZ;\nfloat rh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat rn(vec2 p) {\n  vec2 i = floor(p);\n  vec2 f = fract(p);\n  f = f * f * (3.0 - 2.0 * f);\n  return mix(mix(rh(i), rh(i + vec2(1.0, 0.0)), f.x), mix(rh(i + vec2(0.0, 1.0)), rh(i + vec2(1.0, 1.0)), f.x), f.y);\n}\nfloat wetPatch(vec2 p, float wet) {\n  float n = rn(p * vec2(0.22, 0.07)) * 0.55 + rn(p * vec2(0.7, 0.28) + 9.0) * 0.3 + rn(p * vec2(2.1, 1.1) + 21.0) * 0.15;\n  float t = 1.0 - wet * 0.55;\n  return smoothstep(t, t + 0.16, n);\n}",
-        )
-        .replace(
-          "#include <roughnessmap_fragment>",
-          `#include <roughnessmap_fragment>
-          float roadPatch = wetPatch(vRoadXZ, uRoadWet);
-          roughnessFactor = mix(roughnessFactor, 0.1, roadPatch * uRoadWet);`,
-        )
-        .replace(
-          "#include <emissivemap_fragment>",
-          `#include <emissivemap_fragment>
-          if (uReflOn > 0.5 && uRoadWet > 0.01) {
-            vec4 ruv = vReflUv;
-            float sm = 0.012 * ruv.w;
-            vec3 refl = texture2DProj(uRefl, ruv).rgb * 0.36;
-            refl += texture2DProj(uRefl, ruv + vec4(0.0, sm, 0.0, 0.0)).rgb * 0.22;
-            refl += texture2DProj(uRefl, ruv - vec4(0.0, sm, 0.0, 0.0)).rgb * 0.22;
-            refl += texture2DProj(uRefl, ruv + vec4(sm * 0.6, sm * 2.0, 0.0, 0.0)).rgb * 0.10;
-            refl += texture2DProj(uRefl, ruv - vec4(sm * 0.6, sm * 2.0, 0.0, 0.0)).rgb * 0.10;
-            float ndv = clamp(abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0);
-            float fres = 0.04 + 0.96 * pow(1.0 - ndv, 4.0);
-            totalEmissiveRadiance += refl * (0.18 + 0.82 * fres) * roadPatch * uRoadWet * 0.9;
-          }`,
-        )
-    }
+  /** Wet patches on the asphalt: smoother there, so the sky shows in them. */
+  applyRoadWetness(mat: THREE.MeshStandardMaterial) {
+    const patch = wetPatch(positionWorld.xz, this.u.roadWet)
+    ;(mat as any).roughnessNode = mix(
+      materialReference("roughness", "float") as any,
+      0.1,
+      patch.mul(this.u.roadWet),
+    )
     mat.needsUpdate = true
+  }
+
+  /**
+   * The mirror's camera and target, or null while there is nothing to reflect.
+   * `quality` 1..100 picks its resolution, 0 turns it off.
+   */
+  mirrorContext(
+    camera: THREE.Camera,
+    quality: number,
+    internalScale: number,
+    evenIfDry = false,
+  ) {
+    const wet = Math.max(this.wet, this.target) >= MIRROR_MIN_WET
+    if (quality <= 0 || !(wet || evenIfDry)) return null
+    if (!this.mirror) {
+      this.mirror = reflector({ target: this.reflTarget, bounces: false })
+      const node = this.mirror.reflector
+      const draw = node.updateBefore.bind(node)
+      node.updateBefore = (frame: any) => {
+        const r = frame.renderer
+        const previous = r.getRenderObjectFunction()
+        r.setRenderObjectFunction(this.look.wrap(r.renderObject.bind(r), true))
+        // The main pass has just updated every position.
+        const autoUpdate = frame.scene.matrixWorldAutoUpdate
+        frame.scene.matrixWorldAutoUpdate = false
+        try {
+          return draw(frame)
+        } finally {
+          frame.scene.matrixWorldAutoUpdate = autoUpdate
+          r.setRenderObjectFunction(previous)
+        }
+      }
+      this.mirrorMat = this.mat.clone()
+      this.mirrorMat.emissive = this.mat.emissive
+      ;(this.mirrorMat as any).emissiveNode = this.mirrorEmissive()
+    }
+    const node = this.mirror.reflector
+    node.resolutionScale =
+      (0.2 + (0.5 * Math.min(100, quality)) / 100) * internalScale
+    const vc = node.getVirtualCamera(camera)
+    vc.layers.set(0)
+    return { camera: vc, target: node.getRenderTarget(vc), look: this.look }
+  }
+
+  /** Stand-in for compiling the mirrored puddle before it is shown. */
+  mirrorProbe(): THREE.Object3D {
+    const probe = this.mesh.clone()
+    probe.material = this.mirrorMat ?? this.mat
+    probe.visible = true
+    return probe
+  }
+
+  showMirror(on: boolean) {
+    this.mesh.material = on && this.mirrorMat ? this.mirrorMat : this.mat
+  }
+
+  private mirrorEmissive(): any {
+    const { time, rain, car } = this.u
+    const xz = positionWorld.xz as any
+    const drift = vec2(
+      sin(xz.x.mul(3).add(time.mul(1.3))),
+      cos(xz.y.mul(3.3).sub(time.mul(1.1))),
+    ).mul(rain.mul(0.04))
+    const dist = rainRipples(xz, time, rain)
+      .mul(0.9)
+      .add(carWake(xz, time, car).mul(1.4))
+      .add(drift)
+      .toVar()
+    const disturb = dist.length().mul(2).clamp(0, 1)
+    this.mirror.uvNode = this.mirror.uvNode.add(dist.mul(0.035))
+    const base = (materialReference("emissive", "color") as any).mul(
+      materialReference("emissiveIntensity", "float"),
+    )
+    const ndv = positionViewDirection.dot(normalView).abs().clamp(0, 1)
+    const fres = ndv
+      .oneMinus()
+      .pow(3)
+      .mul(0.45)
+      .add(0.55)
+      .mul(disturb.mul(0.45).oneMinus())
+    const refl = this.mirror.rgb as any
+    const soft = mix(refl, refl.mul(0.6).add(base.mul(0.4)), disturb.mul(0.3))
+    return mix(base.mul(0.3), soft, fres)
   }
 
   get wetness(): number {
@@ -249,151 +329,8 @@ export class Puddles {
 
   setFlash(f: number) {
     this.mat.emissiveIntensity = this.baseGlow + f * 2.2
-  }
-
-  prewarmReflection(
-    renderer: THREE.WebGLRenderer,
-    scene: THREE.Scene,
-    camera: THREE.PerspectiveCamera,
-  ) {
-    const rt = new THREE.WebGLRenderTarget(4, 4, {
-      type: THREE.HalfFloatType,
-      samples: 0,
-    })
-    const prevTarget = renderer.getRenderTarget()
-    const prevClip = renderer.clippingPlanes
-    const prevAuto = renderer.shadowMap.autoUpdate
-    const wasVisible = this.mesh.visible
-    this.mesh.visible = false
-    renderer.shadowMap.autoUpdate = false
-    renderer.clippingPlanes = this.reflPlanes
-    renderer.setRenderTarget(rt)
-    try {
-      renderer.render(scene, camera)
-    } finally {
-      renderer.setRenderTarget(prevTarget)
-      renderer.clippingPlanes = prevClip
-      renderer.shadowMap.autoUpdate = prevAuto
-      this.mesh.visible = wasVisible
-      rt.dispose()
-    }
-  }
-
-  async prewarmReflectionAsync(
-    renderer: THREE.WebGLRenderer,
-    scene: THREE.Scene,
-    camera: THREE.PerspectiveCamera,
-  ) {
-    const rt = new THREE.WebGLRenderTarget(4, 4, {
-      type: THREE.HalfFloatType,
-      samples: 0,
-    })
-    const prevTarget = renderer.getRenderTarget()
-    const prevClip = renderer.clippingPlanes
-    try {
-      renderer.clippingPlanes = this.reflPlanes
-      renderer.setRenderTarget(rt)
-      renderer.render(new THREE.Scene(), camera)
-      await renderer.compileAsync(scene, camera)
-    } finally {
-      renderer.setRenderTarget(prevTarget)
-      renderer.clippingPlanes = prevClip
-      rt.dispose()
-    }
-    this.prewarmReflection(renderer, scene, camera)
-  }
-
-  private readonly reflDummy = (() => {
-    const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)
-    t.needsUpdate = true
-    return t
-  })()
-
-  renderReflection(
-    renderer: THREE.WebGLRenderer,
-    scene: THREE.Scene,
-    camera: THREE.PerspectiveCamera,
-    around?: (on: boolean) => void,
-    quality = 40,
-    internalScale = 1,
-  ) {
-    this.reflUniforms.uReflOn.value = 0
-    if (
-      quality <= 0 ||
-      !this.mesh.visible ||
-      this.mesh.count === 0 ||
-      this.wet < REFLECT_MIN_WET
-    )
-      return
-    this.reflFrame++
-    const reuse =
-      this.reflTarget !== null &&
-      (this.wet < 0.3 || this.carSpeed > 20) &&
-      this.reflFrame % 2 === 0
-    if (reuse) {
-      this.reflUniforms.uReflOn.value = 1
-      return
-    }
-    renderer.getDrawingBufferSize(this.size)
-    const scale = 0.2 + (0.5 * Math.min(100, quality)) / 100
-    const k = scale * Math.min(1, Math.max(0.4, internalScale))
-    const w = Math.max(2, Math.floor(this.size.x * k))
-    const h = Math.max(2, Math.floor(this.size.y * k))
-    if (
-      !this.reflTarget ||
-      this.reflTarget.width !== w ||
-      this.reflTarget.height !== h
-    ) {
-      this.reflTarget?.dispose()
-      this.reflTarget = new THREE.WebGLRenderTarget(w, h, {
-        type: THREE.HalfFloatType,
-        samples: 0,
-      })
-      this.reflUniforms.uRefl.value = this.reflTarget.texture
-    }
-
-    camera.updateMatrixWorld()
-    camera.getWorldPosition(this.camPos)
-    camera.getWorldDirection(this.camDir)
-    this.camUp.set(0, 1, 0).applyQuaternion(camera.quaternion)
-    const rc = this.reflCam
-    rc.position.set(this.camPos.x, 2 * MIRROR_Y - this.camPos.y, this.camPos.z)
-    rc.up.set(this.camUp.x, -this.camUp.y, this.camUp.z)
-    rc.lookAt(
-      this.camPos.x + this.camDir.x,
-      2 * MIRROR_Y - (this.camPos.y + this.camDir.y),
-      this.camPos.z + this.camDir.z,
-    )
-    rc.fov = camera.fov
-    rc.aspect = camera.aspect
-    rc.near = camera.near
-    rc.far = Math.min(camera.far, REFLECT_FAR)
-    rc.updateProjectionMatrix()
-    rc.updateMatrixWorld()
-
-    const tm = this.reflUniforms.uReflMat.value
-    tm.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
-    tm.multiply(rc.projectionMatrix).multiply(rc.matrixWorldInverse)
-
-    const prevTarget = renderer.getRenderTarget()
-    const prevClip = renderer.clippingPlanes
-    const prevAuto = renderer.shadowMap.autoUpdate
-    this.mesh.visible = false
-    renderer.shadowMap.autoUpdate = false
-    renderer.clippingPlanes = this.reflPlanes
-    const reflTex = this.reflUniforms.uRefl.value
-    this.reflUniforms.uRefl.value = this.reflDummy
-    renderer.setRenderTarget(this.reflTarget)
-    renderer.clear()
-    around?.(true)
-    renderer.render(scene, rc)
-    around?.(false)
-    this.reflUniforms.uRefl.value = reflTex
-    renderer.setRenderTarget(prevTarget)
-    renderer.clippingPlanes = prevClip
-    renderer.shadowMap.autoUpdate = prevAuto
-    this.mesh.visible = true
-    this.reflUniforms.uReflOn.value = 1
+    if (this.mirrorMat)
+      this.mirrorMat.emissiveIntensity = this.mat.emissiveIntensity
   }
 
   update(carPos: THREE.Vector3, dt?: number) {
@@ -410,10 +347,10 @@ export class Puddles {
     this.clock += dt
     const spd = dt > 0 ? dist / dt : 0
     this.carSpeed += (spd - this.carSpeed) * Math.min(1, dt * 6)
-    this.reflUniforms.uTime.value = this.clock
-    this.reflUniforms.uRainAmt.value = Math.min(1, this.target * this.wet * 1.5)
-    this.reflUniforms.uRoadWet.value = Math.min(1, this.wet * 1.4)
-    this.reflUniforms.uCar.value.set(carPos.x, carPos.z, this.carSpeed)
+    this.u.time.value = this.clock
+    this.u.rain.value = Math.min(1, this.target * this.wet * 1.5)
+    this.u.roadWet.value = Math.min(1, this.wet * 1.4)
+    this.u.car.value.set(carPos.x, carPos.z, this.carSpeed)
 
     if (this.wet < this.target)
       this.wet = Math.min(this.target, this.wet + WET_RATE * dt)
@@ -528,6 +465,9 @@ export class Puddles {
     this.mesh.geometry.dispose()
     this.mat.dispose()
     this.alpha.dispose()
-    this.reflTarget?.dispose()
+    this.mirrorMat?.dispose()
+    this.look.dispose()
+    this.mirror?.reflector.dispose()
+    this.reflTarget.removeFromParent()
   }
 }

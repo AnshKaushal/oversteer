@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react"
 import * as THREE from "three"
+import { PMREMGenerator, WebGPURenderer } from "three/webgpu"
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
 import { CarVisual } from "../../systems/CarVisual"
-import { AntiAlias, type AAMode } from "../../systems/antialias"
+import { useLeanMaterials } from "../../systems/leanMaterials"
+import { GpuPost, type AAMode, type PostOptions } from "../../systems/gpuPost"
 import { dyno } from "../../systems/dyno"
 import type { CarDefinition } from "../../data/schema"
 
@@ -11,6 +13,8 @@ const BASE_URL = (() => {
   return base.endsWith("/") ? base : `${base}/`
 })()
 
+/** A fullscreen Retina garage is 7+ million pixels, too many to hold 60 fps. */
+const MAX_PIXELS = 4_000_000
 const FOV = 38
 const MIN_PITCH = -0.05
 const MAX_PITCH = 0.9
@@ -35,7 +39,7 @@ export interface CarPreviewProps {
 }
 
 /**
- * Turntable preview: a small transparent WebGL canvas rendering one
+ * Turntable preview: a small transparent canvas rendering one
  * CarVisual over whatever sits behind it in the DOM (the CRT layer).
  * Rotation state lives in refs and is driven by the RAF loop, never React.
  */
@@ -89,6 +93,18 @@ export function CarPreview({
     lastT: 0,
   })
 
+  const postRef = useRef<GpuPost | null>(null)
+  const startedRef = useRef<Promise<void>>(Promise.resolve())
+  const postOptions = (): PostOptions => ({
+    aa: aaRef.current,
+    upscale: null,
+    scale: 1,
+    sharpness: 0,
+    bloom: bloomRef.current / 100,
+    ao: aoRef.current / 100,
+    motionBlur: 0,
+  })
+
   const fitDistance = (c: CarDefinition, aspect: number) => {
     const d = c.physics.dimensions
     const radius = 0.5 * Math.hypot(d.length, d.width)
@@ -120,7 +136,11 @@ export function CarPreview({
         paintTexture: def.paintTexture,
         isPlayer: true,
       })
-      .then(() => {
+      .then(async () => {
+        // Build the shaders first, so swapping cars does not freeze the menu.
+        await startedRef.current
+        if (my !== tokenRef.current || disposedRef.current) return
+        await postRef.current?.compileAsync(next.group as any, postOptions())
         if (my !== tokenRef.current || disposedRef.current) return
         const prev = visualRef.current
         // No dispose: clones share geometry with the loadSharedModel cache.
@@ -144,8 +164,8 @@ export function CarPreview({
     if (!host) return undefined
     disposedRef.current = false
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
+    const renderer = new WebGPURenderer({
+      antialias: false,
       alpha: true,
       powerPreference: "high-performance",
     })
@@ -153,7 +173,8 @@ export function CarPreview({
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.0
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.shadowMap.type = THREE.PCFShadowMap
+    useLeanMaterials(renderer)
     renderer.domElement.style.display = "block"
     renderer.domElement.style.width = "100%"
     renderer.domElement.style.height = "100%"
@@ -163,9 +184,6 @@ export function CarPreview({
 
     const scene = new THREE.Scene()
     sceneRef.current = scene
-    const pmrem = new THREE.PMREMGenerator(renderer)
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    scene.environment = envTex
     scene.environmentIntensity = 0.6
 
     scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1a1c20, 0.5))
@@ -189,15 +207,20 @@ export function CarPreview({
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100)
     frameCar(carRef.current, 1)
 
-    // Same composer chain as the game (DepthAO + bloom + AA), driven by
-    // the Graphics settings. Falls back to a direct render when all off.
-    const aa = new AntiAlias(renderer, scene, camera)
+    // Same post chain as the game, driven by the Graphics settings.
+    const post = new GpuPost(renderer, scene as any, camera)
+    postRef.current = post
+    let ready = false
 
     const resize = () => {
       const w = host.clientWidth
       const h = host.clientHeight
       if (!w || !h) return
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const dpr = Math.min(
+        window.devicePixelRatio || 1,
+        2,
+        Math.max(1, Math.sqrt(MAX_PIXELS / (w * h))),
+      )
       renderer.setPixelRatio(dpr)
       renderer.setSize(w, h, false)
       camera.aspect = w / h
@@ -257,7 +280,7 @@ export function CarPreview({
       raf = requestAnimationFrame(loop)
       const dt = Math.min((now - last) / 1000, 0.05)
       last = now
-      if (!visible || document.hidden) return
+      if (!ready || !visible || document.hidden) return
       const o = orbitRef.current
       if (!o.dragging) {
         const decay = Math.exp(-dt * 3)
@@ -291,14 +314,28 @@ export function CarPreview({
         t.z + Math.cos(o.yaw) * cp * dist,
       )
       camera.lookAt(t)
-      aa.render(aaRef.current, 0, null, 1, false, {
-        bloom: bloomRef.current,
-        ao: aoRef.current,
-      })
+      post.render(postOptions())
     }
     raf = requestAnimationFrame(loop)
 
+    let pmrem: PMREMGenerator | null = null
+    let env: { texture: THREE.Texture; dispose(): void } | null = null
+    const start = async () => {
+      await renderer.init()
+      if (stopped) return renderer.dispose()
+      pmrem = new PMREMGenerator(renderer)
+      env = pmrem.fromScene(new RoomEnvironment() as any, 0.04)
+      scene.environment = env.texture
+      ready = true
+    }
+    let stopped = false
+    const started = start().catch((e) =>
+      console.warn("car preview renderer failed", e),
+    )
+    startedRef.current = started
+
     return () => {
+      stopped = true
       disposedRef.current = true
       tokenRef.current++
       cancelAnimationFrame(raf)
@@ -308,13 +345,15 @@ export function CarPreview({
       el.removeEventListener("pointermove", onMove)
       el.removeEventListener("pointerup", onUp)
       el.removeEventListener("pointercancel", onUp)
-      envTex.dispose()
-      pmrem.dispose()
+      env?.dispose()
+      pmrem?.dispose()
+      postRef.current = null
       sceneRef.current = null
       visualRef.current = null
       appliedRef.current = null
-      aa.dispose()
-      renderer.dispose()
+      post.dispose()
+      // Mid-init the renderer cannot be disposed yet; start() does it then.
+      if (ready) renderer.dispose()
       el.remove()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

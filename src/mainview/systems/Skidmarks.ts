@@ -27,8 +27,6 @@ export class Skidmarks {
       new Float32Array(MAX_SEGMENTS * 4 * 4),
       4,
     )
-    this.pos.setUsage(THREE.DynamicDrawUsage)
-    this.col.setUsage(THREE.DynamicDrawUsage)
     g.setAttribute("position", this.pos)
     g.setAttribute("color", this.col)
     const idx = new Uint32Array(MAX_SEGMENTS * 6)

@@ -148,6 +148,9 @@ setPad([0, 0], {})
 im.update(DT)
 setPad([0, 0], { 12: 1, 13: 1, 14: 1, 15: 1 })
 o = im.update(DT)
+// Holding down cranks the engine, so a tap only counts once released.
+setPad([0, 0], {})
+o.toggleIgnitionPressed = im.update(DT).toggleIgnitionPressed
 check(
   "D-pad: up mode, down engine, left traction, right stability",
   o.toggleModePressed &&

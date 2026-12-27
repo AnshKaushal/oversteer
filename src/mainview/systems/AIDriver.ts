@@ -120,7 +120,13 @@ export function makeTrafficProfile(
   }
 }
 
+/** Only one car at a time may overtake through the oncoming lane. */
 let crossingBody: RAPIER.RigidBody | null = null
+
+/** Call when a car leaves the road mid-overtake, or nobody else ever may. */
+export function releaseCrossing(body: RAPIER.RigidBody | null = crossingBody) {
+  if (crossingBody === body) crossingBody = null
+}
 
 export interface RaceDriver {
   readonly profile: AIProfile
@@ -142,6 +148,9 @@ export class AIDriver implements RaceDriver {
   private ovtT = 0
   private ovtLat = 0
   private ovtBody: RAPIER.RigidBody | null = null
+  /** The standing obstacle being driven around, and the lane chosen for it. */
+  private passBody: RAPIER.RigidBody | null = null
+  private passLat = 0
 
   constructor(
     readonly profile: AIProfile,
@@ -234,15 +243,17 @@ export class AIDriver implements RaceDriver {
     let followBody: RAPIER.RigidBody | null = null
     let blocked = false
     let blockLong = Infinity
-    let blockLat = 0
+    let blockBody: RAPIER.RigidBody | null = null
     let passRoadLat: number | null = null
+    // Far enough to see something standing in the road and brake for it.
+    const sight = Math.max(45, speed * 3)
     if (cruising != null) {
       for (const t of traffic) {
         if (t.body === body) continue
         const rx = t.x - p.x
         const rz = t.z - p.z
         const long = rx * _fwd.x + rz * _fwd.z
-        if (long < 1 || long > 45) continue
+        if (long < 1 || long > sight) continue
         const lat = rx * _right.x + rz * _right.z
         if (Math.abs(lat) > 2.6) continue
         const lv = t.body.linvel()
@@ -252,16 +263,47 @@ export class AIDriver implements RaceDriver {
           followV = v
           followBody = t.body
         }
-        if (long < 35 && Math.abs(lat) < 2.0 && v < 8) {
+        if (long < sight - 10 && Math.abs(lat) < 2.0 && v < 8) {
           if (!blocked || long < blockLong) {
             blocked = true
             blockLong = long
-            blockLat = lat
+            blockBody = t.body
           }
         }
       }
     }
-    if (bestD < 26) {
+    if (cruising != null) {
+      if (blockBody && blockBody !== this.passBody) {
+        const ob = blockBody.translation()
+        const bLat =
+          (ob.x - this.road.centerX(-ob.z)) * Math.cos(this.road.yaw(-ob.z))
+        const lo = dir === 1 ? 0.4 : -6.4
+        const hi = dir === 1 ? 6.4 : -0.4
+        const roomLo = bLat - 0.9 - lo
+        const roomHi = hi - (bLat + 0.9)
+        if (Math.max(roomLo, roomHi) > 2.1) {
+          this.passBody = blockBody
+          this.passLat = roomLo >= roomHi ? lo + 1.1 : hi - 1.1
+        }
+      }
+      if (this.passBody) {
+        // Keep to the chosen side until past it: once the car turns, the
+        // obstacle is no longer straight ahead and would be forgotten.
+        const ob = this.passBody.translation()
+        const lv = this.passBody.linvel()
+        const ahead = dir * (-ob.z - s)
+        if (ahead < -7 || ahead > sight || Math.hypot(lv.x, lv.z) > 4) {
+          this.passBody = null
+        } else {
+          passRoadLat = this.passLat
+          const reach = clamp(ahead * 0.6, 8, look)
+          const ps = s + dir * reach
+          tx = this.road.centerX(ps) + Math.cos(this.road.yaw(ps)) * passRoadLat
+          tz = -ps + Math.sin(this.road.yaw(ps)) * passRoadLat
+        }
+      }
+    }
+    if (bestD < 26 && !this.passBody) {
       const prox = clamp(1 - bestD / 26, 0, 1)
       if (bestLong > 2) {
         if (cruising != null) {
@@ -271,19 +313,6 @@ export class AIDriver implements RaceDriver {
               (Math.sin(this.wobble * 0.7 + this.profile.seed) >= 0 ? 1 : -1)
             const w = Math.min(1, prox * 0.9)
             tx += -side * 2.6 * w
-          } else if (blocked) {
-            const myLat = clat
-            const bLat = myLat + dir * blockLat
-            const hlo = dir === 1 ? 0.4 : -6.4
-            const hhi = dir === 1 ? 6.4 : -0.4
-            const clearA = bLat - 0.9 - hlo
-            const clearB = hhi - (bLat + 0.9)
-            if (clearA > 2.1 && clearA >= clearB) passRoadLat = hlo + 1.1
-            else if (clearB > 2.1) passRoadLat = hhi - 1.1
-            if (passRoadLat != null) {
-              tx = cx + nx * passRoadLat
-              tz = -targetS + nz * passRoadLat
-            }
           }
         } else {
           const w = Math.min(1, prox * (0.4 + ag))
@@ -296,7 +325,7 @@ export class AIDriver implements RaceDriver {
       }
     }
     if (cruising != null) {
-      if (this.offroad) {
+      if (this.offroad && !this.passBody) {
         const home = dir === 1 ? 3.5 : -3.5
         tx = cx + home
         tz = -targetS + nz * home
@@ -430,7 +459,7 @@ export class AIDriver implements RaceDriver {
       }
       if (blocked) {
         if (passRoadLat != null) {
-          const creep = followD > 20 ? 30 : followD > 10 ? 15 : 6
+          const creep = followD > 40 ? 60 : followD > 20 ? 30 : 15
           if (speedKmh > creep + 2) {
             throttleTarget = 0
             brakeTarget = Math.max(

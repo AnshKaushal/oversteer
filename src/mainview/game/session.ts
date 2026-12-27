@@ -1,22 +1,27 @@
+import { reportLoad } from "../systems/loadProgress"
+import { AIRCRAFT } from "../systems/airplane/types"
+import { revealAll } from "../systems/renderState"
 import { photoState, photoSaved } from "./photoMode"
 import { savePhoto } from "../systems/updater"
 import { SkyEnvironment } from "../systems/SkyEnvironment"
+import { useLeanMaterials } from "../systems/leanMaterials"
 import { prefetchModels } from "../systems/gltf"
 import { conditions } from "../physics/core/Conditions"
-import { NPC_HEADLIGHT_CONE } from "../systems/headlightCutoff"
+import { Headlight, NPC_HEADLIGHT_CONE } from "../systems/Headlight"
 import { WEATHER_WETNESS } from "../data/surfaces"
 import * as THREE from "three"
 import { CameraRig } from "./cameraRig"
 import { createPointerLock } from "./pointerLock"
 import { createPerfHud } from "./perfHud"
 import { GpuTimer } from "../systems/gpuTimer"
-import { ShadowCache } from "../systems/shadowCache"
 import { spawnField } from "./spawnField"
 import { LapTimer } from "./lapTimer"
-import { TrafficUpkeep } from "./trafficUpkeep"
+import { TrafficUpkeep, driveTraffic } from "./trafficUpkeep"
+import { trafficCountFor } from "../systems/RaceTypes"
 import { buildRaceSetup } from "./raceSetup"
 import { spike } from "../diagnostics/SpikeLog"
-import { AntiAlias } from "../systems/antialias"
+import { GpuPost as AntiAlias, type PostOptions } from "../systems/gpuPost"
+import { WebGPURenderer } from "three/webgpu"
 import {
   initPhysics,
   createWorld,
@@ -60,6 +65,7 @@ import { InputManager, type DriveInput } from "../systems/InputManager"
 import {
   holdInput,
   ZERO_EDGES,
+  releaseCrossing,
   stripEdges,
   type TrafficEntry,
 } from "../systems/AIDriver"
@@ -107,6 +113,7 @@ export function startSession(ctx: SessionCtx): () => void {
     paintFor,
     pauseFnRef,
     pausedRef,
+    coveredRef,
     playerVisualRef,
     poolRef,
     prevOrderRef,
@@ -132,7 +139,7 @@ export function startSession(ctx: SessionCtx): () => void {
     wmRef,
   } = ctx
   let disposed = false
-  let renderer: THREE.WebGLRenderer | null = null
+  let renderer: WebGPURenderer | null = null
   let raf = 0
   let aa: AntiAlias | null = null
   const teleRef = { last: 0, data: null as CarTelemetry | null, v: 0 }
@@ -141,13 +148,20 @@ export function startSession(ctx: SessionCtx): () => void {
     try {
       const mount = mountRef.current!
       if (disposed) return
-      renderer = new THREE.WebGLRenderer({
+      const gpu = new WebGPURenderer({
         antialias: false,
         alpha: true,
         powerPreference: "high-performance",
-        failIfMajorPerformanceCaveat: false,
+        trackTimestamp: true,
       })
+      await gpu.init()
+      if (disposed) {
+        gpu.dispose()
+        return
+      }
+      renderer = gpu
       renderer.info.autoReset = false
+      useLeanMaterials(renderer)
       renderer.shadowMap.enabled = settingsRef.current.shadows
       renderer.shadowMap.type = THREE.PCFShadowMap
       renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -169,8 +183,62 @@ export function startSession(ctx: SessionCtx): () => void {
 
       applyRendererResolution(renderer, camera, mount, settingsRef.current)
 
+      let airplaneCamActive = false
+      let frameDt = 1 / 60
+      const postOptions = (): PostOptions => {
+        const s = settingsRef.current
+        return {
+          aa: s.antiAliasing ?? "smaa",
+          upscale: s.upscaler === false ? null : (s.upscaleMode ?? "spatial"),
+          scale: s.renderScale / 100,
+          sharpness: (s.sharpness ?? 50) / 100,
+          bloom: (s.bloom ?? 0) / 100,
+          ao: (s.ambientOcclusion ?? 0) / 100,
+          // The same exposure time for every frame: a late one moves further
+          // and would otherwise flash with a longer streak.
+          motionBlur: airplaneCamActive
+            ? 0
+            : ((s.motionBlur ?? 0) / 100) * Math.min(1, 1 / 60 / frameDt),
+        }
+      }
+      const mirrorContext = (evenIfDry: boolean) => {
+        const s = settingsRef.current
+        const scale = s.upscaler === false ? 1 : s.renderScale / 100
+        const quality = s.wetReflections ?? 40
+        return (wmRef.current?.mirrorContext?.(
+          camera,
+          quality,
+          scale,
+          evenIfDry,
+        ) ?? null) as any
+      }
+      // New objects are compiled for the mirror too if it may ever rain.
+      const compileContext = () =>
+        mirrorContext(settingsRef.current.weatherLive !== false)
+      let mirrorState: "none" | "compiling" | "ready" = "none"
+      const compileMirror = async (post: AntiAlias) => {
+        const mirror = compileContext()
+        if (!mirror || mirrorState !== "none") return
+        mirrorState = "compiling"
+        const probe = wmRef.current?.mirrorProbe?.() ?? null
+        try {
+          await post.compileMirror(postOptions(), mirror, probe as any)
+        } catch (e) {
+          console.warn("mirror precompile failed", e)
+        }
+        mirrorState = "ready"
+      }
+      const updateMirror = (post: AntiAlias) => {
+        const wet = !!mirrorContext(false)
+        wmRef.current?.showMirror?.(wet && mirrorState === "ready")
+        // Normally done while loading; this covers settings changed since.
+        if (wet) void compileMirror(post)
+      }
+
       const loadT0 = performance.now()
+      reportLoad(0)
       const mark = (label: string) => {
+        performance.mark(`load: ${label}`)
         if (import.meta.env.DEV)
           console.debug(
             `[load] ${label} +${(performance.now() - loadT0).toFixed(0)}ms`,
@@ -230,6 +298,7 @@ export function startSession(ctx: SessionCtx): () => void {
           })
         const nextFrame = () =>
           new Promise<void>((r) => requestAnimationFrame(() => r()))
+        let flybyJobs = 0
         flyby.setPrecompile(async (o) => {
           const t0 = performance.now()
           await nextFrame()
@@ -237,9 +306,11 @@ export function startSession(ctx: SessionCtx): () => void {
           const t1 = performance.now()
           await nextFrame()
           await (aa
-            ? aa.compileAsync(o, scene)
-            : renderer!.compileAsync(o, camera, scene))
+            ? aa.compileAsync(o as any, postOptions(), compileContext(), true)
+            : Promise.resolve())
           await nextFrame()
+          flybyJobs++
+          reportLoad(0.7 + 0.3 * Math.min(1, flybyJobs / (AIRCRAFT.length + 1)))
           if (import.meta.env.DEV)
             console.debug(
               `[airport] upload ${(t1 - t0).toFixed(1)}ms, total ${(performance.now() - t0).toFixed(1)}ms`,
@@ -291,19 +362,20 @@ export function startSession(ctx: SessionCtx): () => void {
         scene,
         world,
       })
+      const precompileCar = async (o: THREE.Object3D) => {
+        o.traverse((c) => {
+          const m = (c as THREE.Mesh).material as
+            | THREE.MeshStandardMaterial
+            | undefined
+          if (m?.map) renderer!.initTexture(m.map)
+        })
+        await (aa
+          ? aa.compileAsync(o as any, postOptions(), compileContext(), true)
+          : Promise.resolve())
+      }
       const { rivals, trafficCars, spawnTrafficLater } = await spawnField({
         deferTraffic: true,
-        precompile: async (o) => {
-          o.traverse((c) => {
-            const m = (c as THREE.Mesh).material as
-              | THREE.MeshStandardMaterial
-              | undefined
-            if (m?.map) renderer!.initTexture(m.map)
-          })
-          await (aa
-            ? aa.compileAsync(o, scene)
-            : renderer!.compileAsync(o, camera, scene))
-        },
+        precompile: precompileCar,
         isDisposed: () => disposed,
         onTraffic: (r) => allBodies.push(r.car.body),
         setup,
@@ -326,6 +398,38 @@ export function startSession(ctx: SessionCtx): () => void {
         trafficRef,
         world,
       })
+      // Each car model brings its own shaders, up to 0.7 s apiece the first time,
+      // so traffic is built behind the loading screen with the world on hold.
+      let fillingTraffic = false
+      // Draws everything once, near and far looks and shadows included, so
+      // nothing is left to compile when it first comes into view.
+      const redrawShadows = () =>
+        scene.traverse((o) => {
+          const l = o as THREE.DirectionalLight
+          if (l.isLight && l.castShadow) l.shadow.needsUpdate = true
+        })
+      const warmDraw = (cars: { visual: CarVisual }[]) => {
+        const restore = revealAll(scene)
+        for (const gloss of [true, false]) {
+          for (const c of cars) c.visual.setGloss(gloss)
+          redrawShadows()
+          aa?.warmRender(postOptions())
+        }
+        restore()
+      }
+      const bringTraffic = async () => {
+        if (!spawnTrafficLater) return
+        fillingTraffic = true
+        try {
+          await spawnTrafficLater((p) => reportLoad(p))
+          if (disposed || trafficCars.length === 0) return
+          warmDraw(trafficCars)
+        } catch (e) {
+          console.warn("traffic failed", e)
+        } finally {
+          fillingTraffic = false
+        }
+      }
       if (disposed) {
         try {
           world.free()
@@ -461,7 +565,11 @@ export function startSession(ctx: SessionCtx): () => void {
             if (carStale()) return false
             if (mapId !== "highway" || raceActive || isNetRace) return false
             if (dyno.active) return false
-            void spawnTrafficLater?.()
+            if (trafficCountFor(trafficRef.current) > trafficCars.length) {
+              reportLoad(0)
+              setLoading(true)
+              void bringTraffic().then(() => !disposed && setLoading(false))
+            }
             return true
           },
           enterRace: async (mapId: string) => {
@@ -490,6 +598,7 @@ export function startSession(ctx: SessionCtx): () => void {
             world.removeRigidBody(rb.body)
             const field = await spawnField({
               deferTraffic: true,
+              precompile: precompileCar,
               isDisposed: () => disposed,
               onTraffic: (r) => allBodies.push(r.car.body),
               setup: rb.setup,
@@ -519,6 +628,10 @@ export function startSession(ctx: SessionCtx): () => void {
             }
             activeRivalsRef.current = rivals
             activeTrafficRef.current = trafficCars
+            // Seen from the grid, 5 km down the road.
+            if (rb.finishLine) await precompileCar(rb.finishLine)
+            warmDraw(rivals)
+            if (disposed || startedRef.current) return false
             car.reset(
               new THREE.Vector3(rb.playerX, rb.playerY, rb.playerZ),
               slotYaw,
@@ -557,6 +670,7 @@ export function startSession(ctx: SessionCtx): () => void {
       let released = !isNetRace || (net ? net.areAllReady() : true)
       let staged = isNetRace && !released
       let pausedTick = 0
+      let drawnFrames = 0
       let playerFinished = false
       let playerFinishTime: number | null = null
       let playerProgress = 0
@@ -568,7 +682,6 @@ export function startSession(ctx: SessionCtx): () => void {
       const DETAIL_NEAR = 150
       const HI_MAX = 14
       let playerDoneT = 0
-      let airplaneCamActive = false
       let prevAirplaneCamState = false
       let airplaneYaw = 0
       let airplanePitch = 0
@@ -591,7 +704,7 @@ export function startSession(ctx: SessionCtx): () => void {
 
       const npcSpotPool: THREE.SpotLight[] = []
       for (let sIdx = 0; sIdx < 4; sIdx++) {
-        const s = new THREE.SpotLight(
+        const s = new Headlight(
           0xfffaee,
           0,
           85,
@@ -630,9 +743,7 @@ export function startSession(ctx: SessionCtx): () => void {
       const stepper = createFixedStepper()
       let substepTick = 0
       const hud = createPerfHud(scene, ctx)
-      const gpuTimer = new GpuTimer(renderer!.getContext())
-      const shadowCache = new ShadowCache()
-      shadowCache.install(renderer!)
+      const gpuTimer = new GpuTimer(renderer!)
       let prevImpactGrip = 1
       let prevGear: number | null = null
       let gearRumbleUntil = 0
@@ -653,35 +764,7 @@ export function startSession(ctx: SessionCtx): () => void {
       const _bPos = new THREE.Vector3()
       const _bRot = new THREE.Quaternion()
       const _bComp: number[] = []
-      const SHARP_RANGE2 = 55 * 55
-      const MAX_SHARP = 5
-      const sharp: THREE.Object3D[] = []
-      const sharpCand: { d: number; g: THREE.Object3D }[] = []
-      const fx = () => ({
-        bloom: settingsRef.current.bloom,
-        ao: settingsRef.current.ambientOcclusion,
-      })
-      const sharpRoots = (): THREE.Object3D[] => {
-        sharp.length = 0
-        const pv = playerVisualRef.current?.group
-        if (pv) sharp.push(pv)
-        sharpCand.length = 0
-        const bp0 = body.translation()
-        const consider = (c: Vehicle, v: CarVisual) => {
-          if (!v.group.visible) return
-          const p = c.body.translation()
-          const dx = p.x - bp0.x
-          const dz = p.z - bp0.z
-          const d = dx * dx + dz * dz
-          if (d < SHARP_RANGE2) sharpCand.push({ d, g: v.group })
-        }
-        for (const r of rivals) consider(r.car, r.visual)
-        for (const t of trafficCars) consider(t.car, t.visual)
-        sharpCand.sort((a, b) => a.d - b.d)
-        for (let i = 0; i < sharpCand.length && i < MAX_SHARP; i++)
-          sharp.push(sharpCand[i].g)
-        return sharp
-      }
+      releaseCrossing() // it may still be held by the previous session
       const trafficPool: TrafficEntry[] = []
       let trafficPoolFrame = -1
       let trafficFrameId = 0
@@ -756,63 +839,57 @@ export function startSession(ctx: SessionCtx): () => void {
       })
 
       if (disposed) return
-      const skyEnv = new SkyEnvironment(renderer!)
+      const skyEnv = new SkyEnvironment()
       skyEnv.refresh(scene)
       mark("player+garage ready")
-      await renderer!.compileAsync(scene, camera)
-      mark("shaders compiled")
       {
-        const revealed: THREE.Object3D[] = []
-        const unculled: THREE.Object3D[] = []
-        scene.traverse((o) => {
-          if ((o as THREE.Light).isLight) return
-          if (!o.visible) {
-            o.visible = true
-            revealed.push(o)
-          }
-          if (o.frustumCulled) {
-            o.frustumCulled = false
-            unculled.push(o)
-          }
-        })
+        const restore = revealAll(scene)
         try {
-          aa = new AntiAlias(renderer!, scene, camera)
-          mark("AA created")
-          aa.render(
-            settingsRef.current.antiAliasing ?? "smaa",
-            airplaneCamActive ? 0 : (settingsRef.current.motionBlur ?? 0),
-            sharpRoots(),
-            1,
+          aa = new AntiAlias(renderer!, scene as any, camera)
+          await aa.compileAsync(
+            scene as any,
+            postOptions(),
+            null,
             false,
-            fx(),
+            (p) => reportLoad(0.05 + p * 0.4),
           )
+          mark("shaders compiled")
+          redrawShadows()
+          aa.warmRender(postOptions())
+          mark("warm render done")
+          reportLoad(0.5)
         } catch (e) {
           console.warn("warm-up render failed", e)
         }
-        try {
-          mark("warm render done")
-          if (wm.prewarmReflectionsAsync)
-            await wm.prewarmReflectionsAsync(renderer!, scene, camera)
-          else wm.prewarmReflections?.(renderer!, scene, camera)
-        } catch (e) {
-          console.warn("reflection warm-up failed", e)
-        }
-        for (const o of revealed) o.visible = false
-        for (const o of unculled) o.frustumCulled = true
+        restore()
       }
+      // WebKit stalls frames while it compiles shaders, even asynchronously,
+      // so everything the drive can bring up is compiled before it starts.
+      if (aa) await compileMirror(aa)
+      mark("mirror compiled")
+      reportLoad(0.7)
+      if (flyby && !disposed) {
+        try {
+          const ok = await flyby.init(scene, baseUrl)
+          if (ok && !disposed) {
+            for (const t of flyby.warmTextures) renderer!.initTexture(t)
+            await flyby.warmUp((shown) => {
+              const restore = revealAll(shown)
+              redrawShadows()
+              aa?.warmRender(postOptions())
+              restore()
+            })
+          }
+          mark("flyby ready")
+        } catch (e) {
+          console.warn("flyby init failed", e)
+        }
+      }
+      if (disposed) return
+      if (startedRef.current) await bringTraffic()
+      if (disposed) return
       mark("ready")
       setLoading(false)
-      if (flyby) {
-        void flyby
-          .init(scene, baseUrl)
-          .then((ok) => {
-            if (!ok || disposed) return
-            for (const t of flyby.warmTextures) renderer!.initTexture(t)
-            mark("flyby init")
-          })
-          .catch((e) => console.warn("flyby init failed", e))
-      }
-      void spawnTrafficLater?.().then(() => mark("traffic spawned"))
 
       const circuit = map.circuit
       const lapTimer = circuit
@@ -954,6 +1031,7 @@ export function startSession(ctx: SessionCtx): () => void {
         renderer!.info.reset()
         let dt = (now - last) / 1000
         last = now
+        if (dt > 0) frameDt = dt
         dt = Math.min(dt, WORLD.maxFrameDt)
 
         lock.syncNative()
@@ -1075,19 +1153,12 @@ export function startSession(ctx: SessionCtx): () => void {
           stepper.acc = 0
         }
 
-        if (pausedRef.current) {
+        if (pausedRef.current || fillingTraffic) {
           stepper.acc = 0
           setSpeedLines(0, 0)
           pausedTick = (pausedTick + 1) % 3
           if (pausedTick !== 0) return
-          ;(aa = aa ?? new AntiAlias(renderer!, scene, camera)).render(
-            settingsRef.current.antiAliasing ?? "smaa",
-            airplaneCamActive ? 0 : (settingsRef.current.motionBlur ?? 0),
-            sharpRoots(),
-            1,
-            false,
-            fx(),
-          )
+          ;(aa = aa ?? new AntiAlias(renderer!, scene as any, camera)).render(postOptions())
           return
         }
 
@@ -1144,27 +1215,14 @@ export function startSession(ctx: SessionCtx): () => void {
             }
           }
           if (trafficCars.length > 0) {
-            const tpp = body.translation()
-            const tEntries = fillTraffic()
-            for (let ti = 0; ti < trafficCars.length; ti++) {
-              const tc = trafficCars[ti]
-              if (trafficUpkeep.lockedOpp && tc !== trafficUpkeep.lockedOpp)
-                continue
-              tc.car.autoShiftEnabled = true
-              if (!tc.ai.recovering) {
-                const rp0 = tc.car.body.translation()
-                const dx0 = rp0.x - tpp.x
-                const dz0 = rp0.z - tpp.z
-                const d2 = dx0 * dx0 + dz0 * dz0
-                tc.stride = d2 < 6400 ? 1 : d2 < 40000 ? 2 : 4
-              } else {
-                tc.stride = 1
-              }
-              if (tc.ai.recovering || (substepTick + ti) % tc.stride === 0) {
-                tc.cached = tc.ai.drive(tc.car, tEntries, dt)
-                tc.edgeArmed = true
-              }
-            }
+            driveTraffic(
+              trafficCars,
+              fillTraffic(),
+              body.translation(),
+              trafficFrameId,
+              dt,
+              trafficUpkeep.lockedOpp,
+            )
           }
           const stepT0 = performance.now()
           frameSteps = steps
@@ -1773,38 +1831,20 @@ export function startSession(ctx: SessionCtx): () => void {
         }
         spike.ph("camera+misc")
         const renderT0 = performance.now()
-        gpuTimer.begin()
-        wm.renderReflections?.(
-          renderer!,
-          scene,
-          camera,
-          (on) => rain.setReflectionPass(on),
-          settingsRef.current.wetReflections ?? 40,
-          settingsRef.current.upscaler === false
-            ? 1
-            : settingsRef.current.renderScale / 100,
-        )
-        ;(aa = aa ?? new AntiAlias(renderer!, scene, camera)).render(
-          settingsRef.current.antiAliasing ?? "smaa",
-          airplaneCamActive ? 0 : (settingsRef.current.motionBlur ?? 0),
-          sharpRoots(),
-          settingsRef.current.upscaler === false
-            ? 1
-            : settingsRef.current.renderScale / 100,
-          settingsRef.current.upscaler !== false &&
-            settingsRef.current.upscaleMode === "temporal",
-          fx(),
-        )
+        // The first frames always draw: they build shaders that would otherwise
+        // stall the start of the drive.
+        if (!coveredRef.current || drawnFrames < 60) {
+          drawnFrames++
+          if (aa) updateMirror(aa)
+          aa = aa ?? new AntiAlias(renderer!, scene as any, camera)
+          aa.render(postOptions())
+        }
         if (photoState.pending) {
           photoState.pending = false
           const r = renderer!
           const el = r.domElement
           try {
-            const gl = r.getContext()
-            const cap = Math.min(
-              8192,
-              gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number,
-            )
+            const cap = 8192
             const native = nativeDisplaySize()
             const longSide = Math.min(
               cap,
@@ -1815,14 +1855,7 @@ export function startSession(ctx: SessionCtx): () => void {
             const h = aspect >= 1 ? Math.round(longSide / aspect) : longSide
             r.setPixelRatio(1)
             r.setSize(w, h, false)
-            aa!.render(
-              settingsRef.current.antiAliasing ?? "smaa",
-              airplaneCamActive ? 0 : (settingsRef.current.motionBlur ?? 0),
-              sharpRoots(),
-              1,
-              false,
-              fx(),
-            )
+            aa!.render({ ...postOptions(), upscale: null })
             const url = el.toDataURL("image/png")
             void savePhoto(url).then((f) => photoSaved(!!f, f ?? ""))
           } catch {
@@ -1831,8 +1864,7 @@ export function startSession(ctx: SessionCtx): () => void {
             applyRendererResolution(r, camera, mount, settingsRef.current)
           }
         }
-        gpuTimer.end()
-        gpuTimer.poll()
+        gpuTimer.update(hud.shown(), now)
         const renderT1 = performance.now()
         spike.ph("render")
         hud.frame(
@@ -1884,11 +1916,8 @@ export function startSession(ctx: SessionCtx): () => void {
       ;(mount as any)._cleanup = () => {
         minimapState.source = null
         garageApiRef.current = null
-        skyEnv.dispose()
         window.removeEventListener("resize", onResize)
         hud.dispose()
-        gpuTimer.dispose()
-        shadowCache.dispose()
         rollingRace.dispose()
         lock.dispose()
         input.detach()

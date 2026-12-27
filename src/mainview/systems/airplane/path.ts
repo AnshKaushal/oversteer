@@ -207,7 +207,11 @@ export function pathBlocked(
   return false
 }
 
-export function pickCrossing(
+/**
+ * Looks for a clear crossing, pausing between checks: each one samples
+ * thousands of terrain heights, too many for a single frame.
+ */
+export function* findCrossing(
   base: number,
   mode: FlybyMode,
   pathFor: (s: number) => FlightPath,
@@ -217,8 +221,8 @@ export function pickCrossing(
   span = TARGET_SPAN,
   clearance = 6,
   extra = 0,
-  alsoBlocked?: (s: number) => boolean,
-): number {
+  alsoBlocked: ((s: number) => boolean)[] = [],
+): Generator<void, number> {
   const offsets = [
     0, 70, -70, 140, -140, 210, -210, 300, -300, 400, -400, 520, -520,
   ]
@@ -226,11 +230,25 @@ export function pickCrossing(
     const s = base + off
     const ahead = s - carS
     if (minLead >= 0 ? ahead < minLead : ahead > minLead) continue
-    if (
-      !pathBlocked(pathFor(s), mode, terrainAt, span, clearance, extra) &&
-      !alsoBlocked?.(s)
-    )
-      return s
+    let clear = !pathBlocked(pathFor(s), mode, terrainAt, span, clearance, extra)
+    yield
+    for (const blocked of alsoBlocked) {
+      if (!clear) break
+      clear = !blocked(s)
+      yield
+    }
+    if (clear) return s
   }
   return -1
+}
+
+/** The same search in one go. */
+export function pickCrossing(
+  ...args: Parameters<typeof findCrossing>
+): number {
+  const search = findCrossing(...args)
+  for (;;) {
+    const step = search.next()
+    if (step.done) return step.value
+  }
 }

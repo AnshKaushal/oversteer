@@ -1,3 +1,5 @@
+import { NO_MIRROR_LAYER } from "../gpuPost"
+import { dissolveByDistance } from "../shaderNodes"
 import { Puddles } from "../Puddles"
 import { StreetLights } from "../StreetLights"
 import * as THREE from "three"
@@ -18,6 +20,7 @@ import {
   HILL_FADE_FROM,
   HILL_FADE_TO,
 } from "../world/constants"
+import { markStandsStill } from "../motionBlur"
 import { makeRibbonGeometry } from "../world/ribbon"
 import { makeAsphaltTexture } from "../world/asphalt"
 import { PropCategory, PropVariant } from "../world/types"
@@ -111,6 +114,9 @@ export async function init(
   this.ground.rotation.x = -Math.PI / 2
   this.ground.position.y = 0
   this.ground.receiveShadow = true
+  // Flat on the mirror plane, so a puddle can never show it.
+  this.ground.layers.set(NO_MIRROR_LAYER)
+  markStandsStill(this.ground)
   this.group.add(this.ground)
 
   const hillMat = new THREE.MeshStandardMaterial({
@@ -118,20 +124,7 @@ export async function init(
     roughness: 1,
     flatShading: true,
   })
-  hillMat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "void main() {",
-      `void main() {
-  {
-    float d = length( vViewPosition );
-    float keep = 1.0 - smoothstep( ${HILL_FADE_FROM.toFixed(1)}, ${HILL_FADE_TO.toFixed(1)}, d );
-    vec2 p = floor( mod( gl_FragCoord.xy, 4.0 ) );
-    float bayer = mod( p.x * 4.0 + p.y * 7.0 + mod( p.y, 2.0 ) * p.x * 3.0, 16.0 ) / 16.0 + 0.03;
-    if ( keep < bayer ) discard;
-  }`,
-    )
-  }
-  hillMat.customProgramCacheKey = () => "hillDissolve"
+  dissolveByDistance(hillMat, HILL_FADE_FROM, HILL_FADE_TO)
   for (let i = 0; i < 22; i++) {
     const far = i % 3 === 2
     const radius = far
@@ -162,28 +155,29 @@ export async function init(
   const tex = makeAsphaltTexture()
   const count = W.road.segmentsAhead + W.road.segmentsBehind
   const roadMat = new THREE.MeshStandardMaterial({
-    map: tex.clone(),
+    map: tex,
     roughness: 1.0,
     metalness: 0.0,
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   })
+  // Shared by every segment: a texture clone is a second upload on WebGPU, and
+  // one per segment came to 1.1 GB.
+  this.puddles?.applyRoadWetness(roadMat)
   this.roadSegs = []
   for (let i = 0; i < count; i++) {
     const geo = makeRibbonGeometry(
       this.segLen,
       this.ROAD_RIB,
       W.road.width,
-      this.segLen / 14,
+      // Whole repeats only, or the lane dashes break at every joint.
+      Math.round(this.segLen / 14),
     )
-    const m = new THREE.Mesh(geo, roadMat.clone())
-    m.material.map = tex.clone()
-    m.material.map!.repeat.set(1, 1)
-    m.material.map!.needsUpdate = true
-    this.puddles?.applyRoadReflection(m.material)
+    const m = new THREE.Mesh(geo, roadMat)
     m.receiveShadow = true
     m.frustumCulled = true
+    m.layers.set(NO_MIRROR_LAYER)
     this.group.add(m)
     this.roadSegs.push({ mesh: m, s0: -999999 })
   }
@@ -197,7 +191,6 @@ export async function init(
   ) => {
     for (const g of geos) {
       const im = new THREE.InstancedMesh(g, mat, maxInstances)
-      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       im.count = 0
       im.castShadow = category !== "cloud"
       im.name = `prop-${category}`
@@ -209,7 +202,6 @@ export async function init(
         this.cloudVariants.push(pv)
         continue
       }
-      this.applyShadowFade(im)
       if (category === "tree") this.addFarTwin(pv)
       this.addShadowProxy(pv)
       this.propVariants.push(pv)

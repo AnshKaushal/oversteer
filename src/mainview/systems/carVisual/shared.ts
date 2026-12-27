@@ -1,6 +1,5 @@
 import * as THREE from "three"
 import { createGLTFLoader } from "../gltf"
-import { trackLoad } from "../loadProgress"
 import type { WheelDef } from "../../physics/vehicle/components/Suspension"
 import { type PaintTextureRule } from "../carTint"
 
@@ -70,7 +69,7 @@ export async function loadSharedModel(
   const hit = modelCache.get(key)
   if (hit) return hit
   const load = createGLTFLoader()
-    .loadAsync(key, (e) => trackLoad(key, e))
+    .loadAsync(key)
     .then((glb) => {
       const scene = glb.scene
       modelCache.set(key, scene)

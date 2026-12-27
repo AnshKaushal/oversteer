@@ -1,3 +1,4 @@
+import { limitShadowRange } from "./shaderNodes"
 import type { ClearZone } from "./Airport"
 import type { MinimapSource } from "../maps/types"
 import { Puddles } from "./Puddles"
@@ -57,7 +58,6 @@ import {
   withinFog,
   applyStars,
   applyFogRange,
-  shadowFadeMaterial,
 } from "./world/environment"
 import { init } from "./world/init"
 import { update, terrainHeightAt } from "./world/update"
@@ -113,7 +113,6 @@ export class WorldManager {
   withinFog = withinFog
   applyStars = applyStars
   applyFogRange = applyFogRange
-  shadowFadeMaterial = shadowFadeMaterial
   group = new THREE.Group()
   roadSegs: RoadSeg[] = []
   segLen = WORLD_CONFIG.road.segmentLength
@@ -130,11 +129,8 @@ export class WorldManager {
   segFar = new Map<number, boolean>()
   touchedVariants = new Set<number>()
   grassDensity = 1
-  private readonly reflSkip: THREE.InstancedMesh[] = []
-  private readonly reflSkipState: boolean[] = []
   propShadows = true
   readonly SHADOW_FADE_RADIUS = 70
-  shadowFadeMat: THREE.MeshDepthMaterial | null = null
   timeOfDay: TimeOfDayMode = "day"
   preset: TimeOfDayPreset = TIME_OF_DAY_PRESETS.day
   lampsLit = false
@@ -218,63 +214,23 @@ export class WorldManager {
     return groundSurfaceAt(x, z)
   }
 
-  prewarmReflections(
-    renderer: THREE.WebGLRenderer,
-    scene: THREE.Scene,
-    camera: THREE.PerspectiveCamera,
+  mirrorContext(
+    camera: THREE.Camera,
+    quality: number,
+    scale: number,
+    evenIfDry = false,
   ) {
-    this.puddles?.prewarmReflection(renderer, scene, camera)
-  }
-
-  async prewarmReflectionsAsync(
-    renderer: THREE.WebGLRenderer,
-    scene: THREE.Scene,
-    camera: THREE.PerspectiveCamera,
-  ) {
-    await this.puddles?.prewarmReflectionAsync(renderer, scene, camera)
-  }
-
-  renderReflections(
-    renderer: THREE.WebGLRenderer,
-    scene: THREE.Scene,
-    camera: THREE.PerspectiveCamera,
-    around?: (on: boolean) => void,
-    quality?: number,
-    internalScale?: number,
-  ) {
-    const skip = this.reflSkip
-    skip.length = 0
-    for (const pv of this.propVariants)
-      if (
-        pv.category === "grass" ||
-        pv.category === "rock" ||
-        pv.category === "log" ||
-        pv.category === "barrel"
-      ) {
-        skip.push(pv.im)
-        if (pv.far) skip.push(pv.far)
-      }
-    const wrapped = (on: boolean) => {
-      if (on) {
-        this.reflSkipState.length = 0
-        for (const im of skip) {
-          this.reflSkipState.push(im.visible)
-          im.visible = false
-        }
-      } else {
-        for (let i = 0; i < skip.length; i++)
-          skip[i].visible = this.reflSkipState[i]
-      }
-      around?.(on)
-    }
-    this.puddles?.renderReflection(
-      renderer,
-      scene,
-      camera,
-      wrapped,
-      quality,
-      internalScale,
+    return (
+      this.puddles?.mirrorContext(camera, quality, scale, evenIfDry) ?? null
     )
+  }
+
+  mirrorProbe() {
+    return this.puddles?.mirrorProbe() ?? null
+  }
+
+  showMirror(on: boolean) {
+    this.puddles?.showMirror(on)
   }
 
   puddleAt(x: number, z: number): number {
@@ -363,7 +319,11 @@ export class WorldManager {
   }
 
   applyShadowFade(im: THREE.InstancedMesh) {
-    im.customDepthMaterial = this.shadowFadeMaterial()
+    limitShadowRange(
+      im.material as THREE.Material,
+      this.carPos,
+      this.SHADOW_FADE_RADIUS,
+    )
   }
   readonly SEGS_PER_FRAME = 2
   primed = false

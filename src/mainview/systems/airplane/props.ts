@@ -84,6 +84,31 @@ export function findProps(model: THREE.Object3D): PropDisc[] {
   return [...best.values()]
 }
 
+/** Copies some of a mesh's vertices into a child that turns about `hub`. */
+function spinningPart(
+  mesh: THREE.Mesh,
+  verts: number[],
+  tris: number[],
+  hub: THREE.Vector3,
+): THREE.Group {
+  const geo = new THREE.BufferGeometry()
+  for (const [name, attr] of Object.entries(mesh.geometry.attributes)) {
+    const size = attr.itemSize
+    const arr = new Float32Array(verts.length * size)
+    verts.forEach((v, i) => {
+      for (let c = 0; c < size; c++) arr[i * size + c] = attr.getComponent(v, c)
+    })
+    geo.setAttribute(name, new THREE.BufferAttribute(arr, size))
+  }
+  geo.setIndex(tris)
+  geo.translate(-hub.x, -hub.y, -hub.z)
+  const pivot = new THREE.Group()
+  pivot.position.copy(hub)
+  pivot.add(new THREE.Mesh(geo, mesh.material))
+  mesh.add(pivot)
+  return pivot
+}
+
 export function extractFans(
   model: THREE.Object3D,
   fan: { mesh: string; zMin: number; zMax: number; radius: number },
@@ -143,6 +168,22 @@ export function extractFans(
       if (r <= fan.radius) spin.push(ids[k], ids[k + 1], ids[k + 2])
       else back.push(ids[k], ids[k + 1], ids[k + 2])
     }
+    if (spin.length === 0) continue
+    const remap = new Map<number, number>()
+    const verts: number[] = []
+    const tris = spin.map((i) => {
+      let to = remap.get(i)
+      if (to === undefined) {
+        to = verts.length
+        remap.set(i, to)
+        verts.push(i)
+      }
+      return to
+    })
+    out.push({
+      node: spinningPart(src, verts, tris, c),
+      axis: new THREE.Vector3(0, 0, 1),
+    })
   }
   geo.setIndex([...keep, ...back])
   return out
@@ -337,35 +378,7 @@ export function extractPropFromMesh(
     ),
   )
 
-  const bladeGeo = new THREE.BufferGeometry()
-  for (const name of Object.keys(geo.attributes)) {
-    const attr = geo.attributes[name] as THREE.BufferAttribute
-    const size = attr.itemSize
-    const arr = new Float32Array(bladeVerts.length * size)
-    for (let i = 0; i < bladeVerts.length; i++) {
-      const src = bladeVerts[i]
-      for (let c = 0; c < size; c++) {
-        arr[i * size + c] = attr.array[src * size + c]
-      }
-    }
-    bladeGeo.setAttribute(
-      name,
-      new THREE.BufferAttribute(arr, size, attr.normalized),
-    )
-  }
-  bladeGeo.setIndex(
-    new THREE.BufferAttribute(
-      new (bladeTris.length > 65535 ? Uint32Array : Uint16Array)(bladeTris),
-      1,
-    ),
-  )
-  bladeGeo.translate(-hub.x, -hub.y, -hub.z)
-
-  const pivot = new THREE.Group()
-  pivot.position.copy(hub)
-  const bladeMesh = new THREE.Mesh(bladeGeo, mesh.material)
-  pivot.add(bladeMesh)
-  mesh.add(pivot)
+  const pivot = spinningPart(mesh, bladeVerts, bladeTris, hub)
 
   const axis =
     blades[0].thin === "x"

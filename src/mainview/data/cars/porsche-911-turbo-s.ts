@@ -465,7 +465,7 @@ export const porsche911TurboS: CarSpec = {
   defaultTint: null,
   paintMatch: ["^Body_Paint"],
   tested: {
-    zeroToHundredS: 5.1,
+    zeroToHundredS: 3.1,
     topSpeedKmh: 340,
   },
 }

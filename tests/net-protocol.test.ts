@@ -1,3 +1,4 @@
+import "./lib/fakeWindow"
 import * as THREE from "three"
 import {
   initPhysics,

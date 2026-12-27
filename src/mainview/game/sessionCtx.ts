@@ -1,3 +1,4 @@
+import type { WebGPURenderer } from "three/webgpu"
 import type {
   Dispatch,
   MutableRefObject,
@@ -28,6 +29,8 @@ export interface SessionCtx {
 
   startedRef: Ref<boolean>
   pausedRef: Ref<boolean>
+  /** true while an opaque menu hides the world, so drawing it is wasted */
+  coveredRef: { readonly current: boolean }
   errorRef: Ref<boolean>
   loadingRef: Ref<boolean>
   showIntroRef: Ref<boolean>
@@ -46,7 +49,7 @@ export interface SessionCtx {
   raceSetupRef: Ref<RaceSetup | null>
   prevOrderRef: Ref<number[] | null>
 
-  rendererRef: Ref<THREE.WebGLRenderer | null>
+  rendererRef: Ref<WebGPURenderer | null>
   cameraRef: Ref<THREE.PerspectiveCamera | null>
   wmRef: Ref<MapWorld | null>
   rainRef: Ref<RainEffect | null>

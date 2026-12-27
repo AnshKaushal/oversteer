@@ -1,3 +1,4 @@
+import { markStandsStill } from "../../systems/motionBlur"
 import * as THREE from "three"
 import { chunkGeometry, freezeStatic } from "./chunking"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
@@ -626,6 +627,7 @@ export class CircuitWorld implements MapWorld {
     this.ground.receiveShadow = true
     this.group.add(this.ground)
     freezeStatic(this.ground)
+    markStandsStill(this.ground)
     this.buildRoad()
     if (this.track.config.barriers) this.buildBarriers()
     if (this.track.config.startLine) this.buildStartLine()

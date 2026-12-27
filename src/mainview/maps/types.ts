@@ -1,3 +1,4 @@
+import type { MirrorLook } from "../systems/mirrorLook"
 import type * as THREE from "three"
 import type * as RAPIER from "@dimforge/rapier3d-compat"
 import type { SurfaceId } from "../data/surfaces"
@@ -67,24 +68,14 @@ export interface MapWorld {
   setDrawDistance(percent: number): void
   setLightning(f: number): void
   setClearZones(zones: ClearZone[]): void
-  renderReflections?(
-    renderer: THREE.WebGLRenderer,
-    scene: THREE.Scene,
-    camera: THREE.PerspectiveCamera,
-    around?: (on: boolean) => void,
-    quality?: number,
-    internalScale?: number,
-  ): void
-  prewarmReflections?(
-    renderer: THREE.WebGLRenderer,
-    scene: THREE.Scene,
-    camera: THREE.PerspectiveCamera,
-  ): void
-  prewarmReflectionsAsync?(
-    renderer: THREE.WebGLRenderer,
-    scene: THREE.Scene,
-    camera: THREE.PerspectiveCamera,
-  ): Promise<void>
+  mirrorContext?(
+    camera: THREE.Camera,
+    quality: number,
+    scale: number,
+    evenIfDry?: boolean,
+  ): { camera: THREE.Camera; target: any; look: MirrorLook } | null
+  mirrorProbe?(): THREE.Object3D | null
+  showMirror?(on: boolean): void
 }
 
 export interface MapFeatures {

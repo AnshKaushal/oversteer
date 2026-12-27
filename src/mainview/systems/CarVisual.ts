@@ -1,8 +1,9 @@
-import { registerDynamicCaster } from "./shadowCache"
+import { markSpins } from "./motionBlur"
 import * as THREE from "three"
 import { enableLampChannels, type LampChannels } from "./carVisual/lampChannels"
 import type * as RAPIER from "@dimforge/rapier3d-compat"
 import type { WheelDef } from "../physics/vehicle/components/Suspension"
+import { evenMaps } from "./leanMaterials"
 import { CARS } from "../data/cars"
 import { tintCar, toClearcoatPaint, whitenRims } from "./carTint"
 import {
@@ -125,9 +126,7 @@ export class CarVisual {
   glossy = true
   mergeStatic = mergeStatic
   mergeInto = mergeInto
-  group = registerDynamicCaster(
-    Object.assign(new THREE.Group(), { name: "car" }),
-  )
+  group = Object.assign(new THREE.Group(), { name: "car" })
   wheels: {
     mesh: THREE.Object3D
     front: boolean
@@ -288,6 +287,8 @@ export class CarVisual {
       depthWrite: false,
       opacity: 0.4,
     })
+    // It moves with the car, the road seen through it does not.
+    cMat.userData.reactive = 1
     const cMesh = new THREE.Mesh(cGeo, cMat)
     cMesh.rotation.x = -Math.PI / 2
     cMesh.position.y = 0.02
@@ -398,6 +399,8 @@ export class CarVisual {
     this.setupHeadlights(opts?.isPlayer ?? false, opts?.headBeams ?? false)
     this.mergeStatic()
     this.buildGlossSlots()
+    evenMaps(this.group, this.plainPaintMats)
+    for (const w of this.wheels) markSpins(w.mesh)
     this.setHeadlights(this.headlightsWanted)
   }
 

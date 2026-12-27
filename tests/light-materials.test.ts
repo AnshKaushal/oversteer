@@ -69,8 +69,8 @@ function materialsByName(root: THREE.Object3D): Map<string, THREE.Material> {
   check(lights.length === 1, "M3 red tail lamp found", `found ${lights.length}`)
   const idle0 = lights[0]?.idle ?? -1
   check(
-    idle0 > 0.5 && idle0 < 1.5,
-    "tail lamp is scaled into display range at rest",
+    idle0 === 0,
+    "tail lamp is dark with the lights off",
     `idle=${idle0.toFixed(2)} (authored 10)`,
   )
 
@@ -86,7 +86,7 @@ function materialsByName(root: THREE.Object3D): Map<string, THREE.Material> {
   const on = lamp.emissiveIntensity ?? -1
   check(on > idle * 1.5, "brake glow brightens under load", `${idle} -> ${on}`)
   check(
-    on === lights[0]!.idle * (1 + 3.4),
+    on === 2,
     "single frame reaches full brake brightness (no fade-in)",
     `${on}`,
   )

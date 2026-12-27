@@ -1,4 +1,4 @@
-import { syncShadowOffset } from "../shadowCache"
+import { syncShadowOffset } from "../shadowSnap"
 import { horizonFade, setSunOpacity } from "../sunDisc"
 import * as THREE from "three"
 import { WORLD_CONFIG } from "../../constants/world"
@@ -27,8 +27,10 @@ export function update(
     this.roadWetShown = wetNow
     const dark = 1 - 0.5 * wetNow
     const rough = 1 - 0.35 * wetNow
-    for (const seg of this.roadSegs) {
-      const m = seg.mesh.material as THREE.MeshStandardMaterial
+    const m = this.roadSegs[0]?.mesh.material as
+      | THREE.MeshStandardMaterial
+      | undefined
+    if (m) {
       m.color.setScalar(dark)
       m.roughness = rough
       m.envMapIntensity = 1 + 0.5 * wetNow
@@ -40,12 +42,12 @@ export function update(
     else if (delta < -1e-3) this.travelDir = -1
   }
   this.lastCarS = carS
-  const startS =
-    Math.floor((carS - W.road.segmentsBehind * this.segLen) / this.segLen) *
-    this.segLen
-  for (let i = 0; i < this.roadSegs.length; i++) {
-    const s0 = startS + i * this.segLen
-    const seg = this.roadSegs[i]
+  const first = Math.floor(carS / this.segLen) - W.road.segmentsBehind
+  const count = this.roadSegs.length
+  for (let k = first; k < first + count; k++) {
+    const s0 = k * this.segLen
+    // A piece of road keeps its mesh, so only new pieces are rebuilt.
+    const seg = this.roadSegs[((k % count) + count) % count]
     if (seg.s0 === s0) continue
     seg.s0 = s0
     writeRibbon(

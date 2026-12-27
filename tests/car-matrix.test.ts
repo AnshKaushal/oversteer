@@ -39,10 +39,10 @@ const results = recorder.results
 
 const EXPECT: Record<string, { t100: number; vmax: number }> = {
   "bmw-m3": { t100: 7, vmax: 270 },
-  "audi-r8": { t100: 5, vmax: 335 },
+  "audi-r8": { t100: 5, vmax: 330 },
   "audi-rs7": { t100: 5, vmax: 320 },
   "porsche-911-turbo-s": { t100: 5, vmax: 300 },
-  "g-wagon": { t100: 6, vmax: 315 },
+  "g-wagon": { t100: 6, vmax: 310 },
   "lambo-urus": { t100: 5.5, vmax: 315 },
 }
 

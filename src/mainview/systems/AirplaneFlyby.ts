@@ -56,11 +56,14 @@ import {
   passState,
   shadowState,
   pathBlocked,
-  pickCrossing,
+  findCrossing,
 } from "./airplane/path"
 import { buildGear } from "./airplane/gear"
 import { prepareAircraft } from "./airplane/props"
 import { makeShadowTexture, buildAircraftLights } from "./airplane/effects"
+
+/** Time per frame for finding the next flight a clear path. */
+const PLAN_BUDGET_MS = 2
 
 export class AirplaneFlyby {
   private terrainAt: TerrainAt
@@ -119,6 +122,38 @@ export class AirplaneFlyby {
     this.precompile(view.group).then(add, add)
   }
 
+  // Never shown; keeps the airport's compiled shaders alive between airports.
+  private warmAirport: AirportView | null = null
+
+  /**
+   * Compile an airport's shaders up front: doing it mid-drive drops frames.
+   * `draw` must render the scene with everything in the given group shown,
+   * shadows included, because three only precompiles the main pass.
+   */
+  async warmUp(draw: (shown: THREE.Object3D) => void) {
+    if (!this.precompile || this.warmAirport || this.disposed) return
+    // Any valid path will do: the materials are the same for every airport.
+    const path = makePath(0, AIRPORT_MIN_ANGLE * DEG, 1, 1)
+    this.warmAirport = new AirportView(layoutAirport(path))
+    // Airports first draw while fading in, and three keeps the shader code it
+    // built for that state, so warm up from the same one.
+    this.warmAirport.step(0)
+    const { group } = this.warmAirport
+    await this.precompile(group)
+    if (this.disposed || !this.scene) return
+    this.scene.add(group)
+    draw(group)
+    this.warmAirport.step(10) // long enough to finish fading in
+    draw(group)
+    group.removeFromParent()
+    // WebGL builds shaders only by drawing, and aircraft start out hidden.
+    for (const ac of this.aircraft)
+      for (const alpha of [0.5, 1]) {
+        this.setAircraftAlpha(ac, alpha)
+        draw(ac.root)
+      }
+  }
+
   private retireAirport() {
     if (!this.airport) return
     this.airport.view.target = 0
@@ -136,6 +171,7 @@ export class AirplaneFlyby {
       depthWrite: false,
       opacity: 0,
     })
+    this.shadowMat.userData.reactive = 1
     this.shadow = new THREE.Mesh(geo, this.shadowMat)
     this.shadow.rotation.x = -Math.PI / 2
     this.shadow.frustumCulled = false
@@ -283,6 +319,7 @@ export class AirplaneFlyby {
     this.carPos.set(carX, 0, -carS)
     if (!this.ready) return
     if (!active) {
+      this.plan = null
       this.endFlight()
       this.retireAirport()
       this.tickAirports(dt)
@@ -299,7 +336,11 @@ export class AirplaneFlyby {
 
     this.timer += dt
     if (!this.flight && this.timer >= this.nextIn) {
-      this.startFlight(carS, carSpeed, carX)
+      this.plan ??= this.planFlight(carS, carSpeed, carX)
+      const until = performance.now() + PLAN_BUDGET_MS
+      do {
+        if (this.plan.next().done) this.plan = null
+      } while (this.plan && performance.now() < until)
     }
 
     const f = this.flight
@@ -485,7 +526,14 @@ export class AirplaneFlyby {
     this.shadowMat.opacity = sh.alpha * k * k * (3 - 2 * k)
   }
 
-  private startFlight(carS: number, carSpeed: number, carX: number) {
+  private plan: Generator<void, void> | null = null
+
+  /** Picks and starts the next flight, a slice at a time. */
+  private *planFlight(
+    carS: number,
+    carSpeed: number,
+    carX: number,
+  ): Generator<void, void> {
     if (this.aircraft.length === 0) return
 
     const ap = this.airport
@@ -538,18 +586,21 @@ export class AirplaneFlyby {
       : ac.clearance
     const other: FlybyMode = mode === "landing" ? "takeoff" : "landing"
     const otherFor = mode === "landing" ? takeoffFor : landingFor
-    const airfieldBlocked = (s: number) =>
-      airportBlocked(layoutAirport(landingFor(s)), this.terrainAt) ||
-      pathBlocked(
-        otherFor(s),
-        other,
-        this.terrainAt,
-        span,
-        clearance,
-        exitLen(other),
-      )
+    const airfieldBlocked = [
+      (s: number) =>
+        pathBlocked(
+          otherFor(s),
+          other,
+          this.terrainAt,
+          span,
+          clearance,
+          exitLen(other),
+        ),
+      (s: number) =>
+        airportBlocked(layoutAirport(landingFor(s)), this.terrainAt),
+    ]
 
-    const sCross = pickCrossing(
+    const sCross = yield* findCrossing(
       base,
       mode,
       pathFor,
@@ -559,7 +610,7 @@ export class AirplaneFlyby {
       span,
       clearance,
       exitLen(mode),
-      atAirport ? airfieldBlocked : undefined,
+      atAirport ? airfieldBlocked : [],
     )
     if (sCross < 0) {
       this.timer = 0
@@ -657,6 +708,8 @@ export class AirplaneFlyby {
 
   dispose() {
     this.disposed = true
+    this.warmAirport?.dispose()
+    this.warmAirport = null
     this.retireAirport()
     for (const v of this.retiring) v.dispose()
     this.retiring.length = 0

@@ -353,6 +353,19 @@ export class SkyClock {
 
   configure(patch: Partial<SkyConfig>) {
     this.cfg = { ...this.cfg, ...patch }
+    const forced = this.forcedTarget()
+    if (this.t === 0 && forced) {
+      // Nothing has been shown yet, so start in the chosen weather rather than
+      // fading over from the random live one.
+      this.cloud = forced.cloud
+      this.rainBase = forced.rain
+      this.storm = forced.storm
+      this.wet = 0.8 * forced.rain
+      this.shown = null
+      this.fixedFrom = null
+      this.fixedTo = null
+      this.fixedT = 1
+    }
     this.state = this.compute()
     this.publish()
   }

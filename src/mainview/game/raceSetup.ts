@@ -77,6 +77,7 @@ export function buildRaceSetup(env: buildRaceSetupEnv) {
   const netTotal = netIds ? netIds.length : 1
   const gridCount = 1 + rivalCount + (isNetRace ? netPeerCount : 0)
   const raceActiveInit = rivalCount > 0 || isNetRace
+  let finishLine: THREE.Mesh | null = null
   if (raceActiveInit && !map.circuit) {
     const fc = document.createElement("canvas")
     fc.width = 128
@@ -100,6 +101,7 @@ export function buildRaceSetup(env: buildRaceSetupEnv) {
     strip.position.set(lin.centerX(raceDistance), 0.04, -raceDistance)
     strip.rotation.y = lin.dirYaw(raceDistance)
     scene.add(strip)
+    finishLine = strip
   }
   const gridSlot = (slot: number, total: number) => {
     const row = Math.floor(slot / 2)
@@ -176,6 +178,7 @@ export function buildRaceSetup(env: buildRaceSetupEnv) {
     isNetRace,
     gridCount,
     raceActiveInit,
+    finishLine,
     gridSlot,
     aiSlotOf,
     playerX,

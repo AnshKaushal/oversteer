@@ -1,9 +1,12 @@
+import { fadeEmissive } from "./shaderNodes"
 import * as THREE from "three"
 import { createGLTFLoader } from "./gltf"
 import { makeGlowTexture } from "./GlowTexture"
 import type * as RAPIER from "@dimforge/rapier3d-compat"
 
 const SPACING = 50
+const NOWHERE = new THREE.Matrix4().makeScale(0, 0, 0)
+const FAR_AWAY = 1e7
 const SCALE = 0.9
 const SIDE_OFFSET = 9.4
 const HEAD_REACH = 3.7 * SCALE
@@ -74,18 +77,10 @@ export class StreetLights {
         emissiveIntensity: 0,
         roughness: 0.4,
       })
-      this.headMat.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          "#include <emissivemap_fragment>",
-          `#include <emissivemap_fragment>
-  totalEmissiveRadiance *= 1.0 - smoothstep( ${HEAD_LIT_FULL.toFixed(1)}, ${HEAD_LIT_GONE.toFixed(1)}, length( vViewPosition ) );`,
-        )
-      }
-      this.headMat.customProgramCacheKey = () => "streetHeadNear"
+      fadeEmissive(this.headMat, HEAD_LIT_FULL, HEAD_LIT_GONE)
       this.poles = new THREE.InstancedMesh(pole, poleMat, MAX_LAMPS)
       this.heads = new THREE.InstancedMesh(glass, this.headMat, MAX_LAMPS)
       for (const im of [this.poles, this.heads]) {
-        im.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
         im.frustumCulled = false
         im.castShadow = im === this.poles
         im.count = 0
@@ -105,7 +100,6 @@ export class StreetLights {
       const quad = new THREE.PlaneGeometry(1, 1)
       quad.rotateX(-Math.PI / 2)
       this.pools = new THREE.InstancedMesh(quad, this.poolMat, MAX_LAMPS)
-      this.pools.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
       this.pools.frustumCulled = false
       this.pools.count = 0
       this.pools.renderOrder = 2
@@ -199,9 +193,11 @@ export class StreetLights {
     const y = new THREE.Vector3(0, 1, 0)
     const poolScale = new THREE.Vector3(12, 1, 12)
     const total = Math.min(MAX_LAMPS, Math.ceil((RANGE * 2) / SPACING) + 2)
-    let n = 0
     for (let c = 0; c < total; c++) {
       const k = first + c
+      // Every lamp keeps its slot. Shifting them all by one reads as movement
+      // and smears every pool of light on the road for a frame.
+      const i = ((k % total) + total) % total
       const s = k * SPACING + SPACING / 2
       const side = k % 2 === 0 ? 1 : -1
       const cx = this.roadX(s)
@@ -211,8 +207,13 @@ export class StreetLights {
       const nz = tx / len
       const px = cx + side * SIDE_OFFSET * nx
       const pz = -s + side * SIDE_OFFSET * nz
-      if (this.blocked?.(px, pz)) continue
-      const i = n++
+      if (this.blocked?.(px, pz)) {
+        for (const im of [this.poles!, this.heads!, this.pools!])
+          im.setMatrixAt(i, NOWHERE)
+        this.head[i * 3] = FAR_AWAY
+        this.colliders[i]?.setTranslation({ x: 0, y: -200, z: 0 })
+        continue
+      }
       const dx = -side * nx
       const dz = -side * nz
       q.setFromAxisAngle(y, Math.atan2(dx, dz))
@@ -237,11 +238,11 @@ export class StreetLights {
       this.pools!.setMatrixAt(i, m)
       this.colliders[i]?.setTranslation({ x: px, y: HEAD_HEIGHT / 2, z: pz })
     }
-    for (let i = n; i < this.colliders.length; i++)
+    for (let i = total; i < this.colliders.length; i++)
       this.colliders[i].setTranslation({ x: 0, y: -200, z: 0 })
-    this.count = n
+    this.count = total
     for (const im of [this.poles!, this.heads!, this.pools!]) {
-      im.count = n
+      im.count = total
       im.instanceMatrix.needsUpdate = true
     }
   }
