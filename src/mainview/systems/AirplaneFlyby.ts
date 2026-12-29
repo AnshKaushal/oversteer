@@ -109,6 +109,25 @@ export class AirplaneFlyby {
     this.precompile = fn
   }
 
+  getActiveFlightAudioInfo(out: {
+    pos: THREE.Vector3
+    velX: number
+    velZ: number
+    speed: number
+    prop: "separate" | "merged" | "fan" | "none"
+    mode: FlybyMode
+  }): boolean {
+    const f = this.flight
+    if (!f || !f.ac.root.visible) return false
+    out.pos.copy(f.ac.root.position)
+    out.velX = f.path.dx * f.speed
+    out.velZ = f.path.dz * f.speed
+    out.speed = f.speed
+    out.prop = f.ac.spec.prop
+    out.mode = f.mode
+    return true
+  }
+
   private attach(view: AirportView) {
     const scene = this.scene
     if (!scene) return

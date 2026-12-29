@@ -141,6 +141,8 @@ const LeanLambert = lean(MeshLambertNodeMaterial)
 
 const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
 blank.colorSpace = THREE.SRGBColorSpace
+blank.minFilter = THREE.LinearFilter
+blank.magFilter = THREE.LinearFilter
 blank.needsUpdate = true
 
 export const isBlank = (t: THREE.Texture | null) => t === blank

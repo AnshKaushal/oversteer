@@ -46,6 +46,11 @@ import {
 } from "../data/tuning"
 import { Vehicle } from "../physics/vehicle/Vehicle"
 import type { CarTelemetry } from "../physics/vehicle/Vehicle"
+import { CarAudioEngine } from "../systems/audio/CarAudioEngine"
+import {
+  WorldAudioEngine,
+  type FlightAudioInfo,
+} from "../systems/audio/WorldAudioEngine"
 import { createMap, type LinearRoad } from "../maps"
 import {
   DAY_PHASES,
@@ -329,6 +334,30 @@ export function startSession(ctx: SessionCtx): () => void {
         getCar(carIdRef.current),
         loadTuning(carIdRef.current),
       )
+      const carAudio = new CarAudioEngine(playerDef)
+      const worldAudio = new WorldAudioEngine()
+      const flightAudioInfo: FlightAudioInfo = {
+        pos: new THREE.Vector3(),
+        velX: 0,
+        velZ: 0,
+        speed: 0,
+        prop: "none",
+        mode: "cruise",
+      }
+      let windowFocused =
+        typeof document === "undefined"
+          ? true
+          : document.hasFocus() && !document.hidden
+      const syncFocus = () => {
+        windowFocused =
+          typeof document === "undefined"
+            ? true
+            : document.hasFocus() && !document.hidden
+        carAudio.setWindowFocused(windowFocused)
+      }
+      window.addEventListener("blur", syncFocus)
+      window.addEventListener("focus", syncFocus)
+      document.addEventListener("visibilitychange", syncFocus)
 
       const builtKey = `${carIdRef.current}|${JSON.stringify(loadTuning(carIdRef.current))}`
       const carStale = () =>
@@ -664,6 +693,9 @@ export function startSession(ctx: SessionCtx): () => void {
 
       let raceActive = rivalCount > 0 || isNetRace
       let raceFinished = false
+      let prevRaceFinished = false
+      let prevCountdownCeil = 0
+      let prevGreen = false
       let raceElapsed = 0
       let headsUp = raceActive ? 2.6 : 0
       let countdown = raceActive ? 3.0 : 0
@@ -1153,7 +1185,24 @@ export function startSession(ctx: SessionCtx): () => void {
           stepper.acc = 0
         }
 
-        if (pausedRef.current || fillingTraffic) {
+        if (pausedRef.current || fillingTraffic || !windowFocused) {
+          carAudio.update(null, {
+            camMode: rig.camMode,
+            paused: true,
+            enabled: settingsRef.current.engineSound !== false,
+            volume: settingsRef.current.masterVolume ?? 0.8,
+            dt,
+          })
+          worldAudio.update({
+            ctx: carAudio.getAudioContext(),
+            paused: true,
+            enabled: settingsRef.current.engineSound !== false,
+            volume: settingsRef.current.masterVolume ?? 0.8,
+            camPos: camera.position,
+            camVx: 0,
+            camVz: 0,
+            flight: null,
+          })
           stepper.acc = 0
           setSpeedLines(0, 0)
           pausedTick = (pausedTick + 1) % 3
@@ -1691,6 +1740,9 @@ export function startSession(ctx: SessionCtx): () => void {
         if (skyClock.state.rain > 0 || lightningWasOn) {
           const flash = rain.update(dt, camera.position)
           if (flash > 0 || lightningWasOn) wm.setLightning(flash)
+          if (flash > 0 && !lightningWasOn && settingsRef.current.engineSound !== false) {
+            worldAudio.triggerThunder(settingsRef.current.masterVolume ?? 0.8)
+          }
           lightningWasOn = flash > 0
         }
         const kmhNow = Math.abs(car.forwardSpeed) * 3.6
@@ -1883,9 +1935,13 @@ export function startSession(ctx: SessionCtx): () => void {
 
         if (t && startedRef.current && !pausedRef.current) {
           const ig = car.impactGrip
+          const impactDrop = prevImpactGrip - ig
+          if (impactDrop > 0.015 && settingsRef.current.engineSound !== false) {
+            carAudio.triggerCrash(Math.min(1, impactDrop * 5))
+          }
           jolt = Math.max(
             jolt * Math.exp(-dt * 6),
-            Math.min(1, Math.max(0, (prevImpactGrip - ig) * 4)),
+            Math.min(1, Math.max(0, impactDrop * 4)),
           )
           prevImpactGrip = ig
           if (settingsRef.current.rumble !== false) {
@@ -1911,13 +1967,140 @@ export function startSession(ctx: SessionCtx): () => void {
           setTeleData(teleRef.data)
           teleStore.set(++teleRef.v)
         }
+
+        const playerWetness = Math.max(
+          WEATHER_WETNESS[conditions.weather],
+          wm.puddleAt(bp.x, bp.z),
+        )
+        const playerOffRoad = wm.surfaceAt(bp.x, bp.z) === "grass"
+
+        carAudio.update(t, {
+          camMode: rig.camMode,
+          paused:
+            !startedRef.current ||
+            pausedRef.current ||
+            showIntroRef.current ||
+            showLobbyRef.current,
+          enabled: settingsRef.current.engineSound !== false,
+          volume: settingsRef.current.masterVolume ?? 0.8,
+          sparkCut: (car as any).engine?.onLimiter ?? false,
+          dt,
+          wetness: playerWetness,
+          offRoad: playerOffRoad,
+          spatial: {
+            carPos,
+            carQuat: quat,
+            camPos: camera.position,
+            camQuat: camera.quaternion,
+          },
+        })
+
+        {
+          const audioPaused =
+            !startedRef.current ||
+            pausedRef.current ||
+            showIntroRef.current ||
+            showLobbyRef.current
+          const vol = settingsRef.current.masterVolume ?? 0.8
+          const audioOn = settingsRef.current.engineSound !== false
+
+          if (!audioPaused && audioOn && raceActive) {
+            const cCeil = Math.ceil(countdown)
+            if (headsUp <= 0 && cCeil > 0 && cCeil !== prevCountdownCeil) {
+              worldAudio.playBeep(520, 0.14, vol)
+            }
+            prevCountdownCeil = cCeil
+            const greenNow = headsUp <= 0 && countdown <= 0
+            if (greenNow && !prevGreen) {
+              worldAudio.playBeep(880, 0.28, vol)
+            }
+            prevGreen = greenNow
+            if (raceFinished && !prevRaceFinished) {
+              worldAudio.playFinishChime(vol)
+            }
+            prevRaceFinished = raceFinished
+          }
+
+          worldAudio.beginNeighbors()
+          if (!audioPaused) {
+            for (let i = 0; i < rivals.length; i++) {
+              const r = rivals[i]
+              if (r.car === car) continue
+              const p = r.car.body.translation()
+              const v = r.car.body.linvel()
+              worldAudio.pushNeighbor(
+                p.x,
+                p.y,
+                p.z,
+                v.x,
+                v.z,
+                r.car.rpm,
+                r.car.P.engine.config.cylinders,
+                camera.position,
+              )
+            }
+            for (let i = 0; i < trafficCars.length; i++) {
+              const tc = trafficCars[i]
+              if (!tc.visual.group.visible) continue
+              const p = tc.car.body.translation()
+              const v = tc.car.body.linvel()
+              worldAudio.pushNeighbor(
+                p.x,
+                p.y,
+                p.z,
+                v.x,
+                v.z,
+                tc.car.rpm,
+                tc.car.P.engine.config.cylinders,
+                camera.position,
+              )
+            }
+            if (net) {
+              for (const rc of net.remoteCars.values()) {
+                const p = rc.visual.group.position
+                worldAudio.pushNeighbor(
+                  p.x,
+                  p.y,
+                  p.z,
+                  0,
+                  0,
+                  2400,
+                  6,
+                  camera.position,
+                )
+              }
+            }
+          }
+          const playerVel = body.linvel()
+          const hasFlight =
+            !audioPaused &&
+            !!flyby &&
+            flyby.getActiveFlightAudioInfo(flightAudioInfo)
+          worldAudio.update({
+            ctx: carAudio.getAudioContext(),
+            paused: audioPaused,
+            enabled: audioOn,
+            volume: vol,
+            camPos: camera.position,
+            camVx: playerVel.x,
+            camVz: playerVel.z,
+            flight: hasFlight ? flightAudioInfo : null,
+            rainIntensity: skyClock.state.rain,
+            inCabin: rig.camMode === 3,
+          })
+        }
       }
       raf = requestAnimationFrame(loop)
       ;(mount as any)._cleanup = () => {
         minimapState.source = null
         garageApiRef.current = null
         window.removeEventListener("resize", onResize)
+        window.removeEventListener("blur", syncFocus)
+        window.removeEventListener("focus", syncFocus)
+        document.removeEventListener("visibilitychange", syncFocus)
         hud.dispose()
+        carAudio.dispose()
+        worldAudio.dispose()
         rollingRace.dispose()
         lock.dispose()
         input.detach()
