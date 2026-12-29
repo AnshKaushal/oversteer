@@ -159,6 +159,8 @@ export interface AppSettings {
   antiAliasing?: "off" | "fxaa" | "smaa" | "msaa"
   speedTimer?: boolean
   speedRuns?: { from: number; to: number }[]
+  engineSound?: boolean
+  masterVolume?: number
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -190,6 +192,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ambientOcclusion: 30,
   wetReflections: 40,
   speedTimer: true,
+  engineSound: true,
+  masterVolume: 0.8,
   speedRuns: [
     { from: 0, to: 100 },
     { from: 100, to: 200 },

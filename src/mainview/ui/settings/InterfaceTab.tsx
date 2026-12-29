@@ -72,6 +72,23 @@ export function InterfaceTab({ settings, onUpdateSettings }: TabProps) {
         />
       </Section>
 
+      <Section title="Audio">
+        <Toggle
+          label="Engine sound"
+          checked={settings.engineSound !== false}
+          onChange={(v) => set({ engineSound: v })}
+        />
+        <Slider
+          label="Master volume"
+          value={settings.masterVolume ?? 0.8}
+          min={0}
+          max={1}
+          step={0.05}
+          format={(v) => `${Math.round(v * 100)}%`}
+          onChange={(v) => set({ masterVolume: v })}
+        />
+      </Section>
+
       <Section title="Timer">
         <Toggle
           label="Free Roam Speed Timer"
